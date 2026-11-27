@@ -16,9 +16,9 @@ export interface PaxData {
 	/** When scripts/prepare.sql generated the file (undefined for files without that metadata). */
 	updatedAt?: Date
 	/**
-	 * The rules from the Excel, from the fewest passengers up (empty for files without them): the
-	 * capacidad_aduanas_sag and porticos sheets, which prepare.sql applied, and the avsec sheet,
-	 * which the AVSEC page applies (src/data/avsec.ts).
+	 * The rules from data/reglas.json, from the fewest passengers up (empty for files without
+	 * them): capacidad_aduanas_sag and porticos, which prepare.sql applied, and avsec, which the
+	 * AVSEC page applies (src/data/avsec.ts).
 	 */
 	sagRules: SagRule[]
 	porticoRules: PorticoRule[]

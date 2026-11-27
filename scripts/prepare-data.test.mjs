@@ -6,14 +6,16 @@ import { delimiter, join } from 'node:path'
 import test from 'node:test'
 
 // Exercise the CLI in disposable checkouts. The fake DuckDB records invocations and can fail
-// before writing, so these tests need neither DuckDB nor the private workbook.
+// before writing, so these tests need neither DuckDB nor the private projection.
 function fixture(t, { source = true, output = true, duckdb = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'prepare-data-test-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   for (const dir of ['scripts', 'data', 'public/data', 'bin']) mkdirSync(join(root, dir), { recursive: true })
   copyFileSync(new URL('./prepare-data.mjs', import.meta.url), join(root, 'scripts/prepare-data.mjs'))
   writeFileSync(join(root, 'scripts/prepare.sql'), 'SELECT 1;')
-  if (source) writeFileSync(join(root, 'data/source.xlsx'), 'workbook v1')
+  // The rules are tracked, so every checkout has them; the projection is private.
+  writeFileSync(join(root, 'data/reglas.json'), 'rules v1')
+  if (source) writeFileSync(join(root, 'data/proyeccion-pax.parquet'), 'projection v1')
   if (output) writeFileSync(join(root, 'public/data/pax.parquet'), 'committed parquet')
   if (duckdb) {
     writeFileSync(join(root, 'bin/duckdb'), `#!/usr/bin/env node
@@ -44,7 +46,7 @@ writeFileSync('public/data/pax.parquet', 'generated parquet ' + count)
   }
 }
 
-test('a checkout without the workbook uses existing data without DuckDB', t => {
+test('a checkout without the projection uses existing data without DuckDB', t => {
   const f = fixture(t, { source: false, duckdb: false })
   const result = f.run()
   assert.equal(result.status, 0, result.stderr)
@@ -54,7 +56,7 @@ test('a checkout without the workbook uses existing data without DuckDB', t => {
   assert.equal(f.run('--force').status, 1)
 })
 
-test('missing workbook and Parquet fails instead of building an empty site', t => {
+test('missing projection and Parquet fails instead of building an empty site', t => {
   const f = fixture(t, { source: false, output: false })
   assert.equal(f.run().status, 1)
   assert.equal(f.calls(), 0)
@@ -66,7 +68,7 @@ test('first preparation runs once; unchanged contents preserve output and its ti
   assert.equal(first.status, 0, first.stderr)
   assert.match(first.stderr, /Review it and commit it/)
   const before = statSync(f.path('public/data/pax.parquet')).mtimeMs
-  utimesSync(f.path('data/source.xlsx'), new Date(), new Date())
+  utimesSync(f.path('data/proyeccion-pax.parquet'), new Date(), new Date())
   const again = f.run()
   assert.equal(again.status, 0, again.stderr)
   assert.match(again.stdout, /unchanged/)
@@ -74,11 +76,12 @@ test('first preparation runs once; unchanged contents preserve output and its ti
   assert.equal(statSync(f.path('public/data/pax.parquet')).mtimeMs, before)
 })
 
-test('changed workbook, SQL, replaced output and missing output each trigger preparation', t => {
+test('changed projection, rules, SQL, replaced output and missing output each trigger preparation', t => {
   const f = fixture(t)
   assert.equal(f.run().status, 0)
   for (const [name, content] of [
-    ['data/source.xlsx', 'workbook v2'],
+    ['data/proyeccion-pax.parquet', 'projection v2'],
+    ['data/reglas.json', 'rules v2'],
     ['scripts/prepare.sql', 'SELECT 2;'],
     ['public/data/pax.parquet', 'different checkout data'],
   ]) {
@@ -89,7 +92,7 @@ test('changed workbook, SQL, replaced output and missing output each trigger pre
   }
   unlinkSync(f.path('public/data/pax.parquet'))
   assert.equal(f.run().status, 0)
-  assert.equal(f.calls(), 5)
+  assert.equal(f.calls(), 6)
 })
 
 test('force refresh runs even when current, and a broken cache can be rebuilt', t => {

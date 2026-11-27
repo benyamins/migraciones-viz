@@ -1,0 +1,18 @@
+{
+  "capacidad_aduanas_sag": [
+    {"pax_min": 0, "pax_max": 400, "sc_channels": 1, "k9_channels": 0},
+    {"pax_min": 401, "pax_max": 1200, "sc_channels": 1, "k9_channels": 1},
+    {"pax_min": 1201, "pax_max": 2000, "sc_channels": 1, "k9_channels": 2},
+    {"pax_min": 2001, "pax_max": null, "sc_channels": 2, "k9_channels": 2}
+  ],
+  "porticos": [
+    {"pax_min": 0, "pax_max": 1200, "porticos": 2},
+    {"pax_min": 1201, "pax_max": null, "porticos": 3}
+  ],
+  "avsec": [
+    {"pax_min": 0, "pax_max": 100, "maquinas": 2},
+    {"pax_min": 101, "pax_max": 170, "maquinas": 4},
+    {"pax_min": 171, "pax_max": 210, "maquinas": 5},
+    {"pax_min": 211, "pax_max": null, "maquinas": 6}
+  ]
+}

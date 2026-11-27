@@ -1,7 +1,7 @@
 /*
   Color classes for passengers per hour on the index's heatmap: six classes of 250, the same
   for both processes and every month, so a color always means the same number. Fixed here on
-  purpose, not read from the Excel: if the data ever grows a lot, the top class takes the extra.
+  purpose, not read from the data: if the data ever grows a lot, the top class takes the extra.
   The colors are the .heat-N classes in src/assets/css/main.css.
 */
 

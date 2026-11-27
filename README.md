@@ -44,7 +44,7 @@ mise use -g duckdb node pnpm
 pnpm install
 ```
 
-2. place the workbook at `data/source.xlsx` (kept out of git).
+2. place the passenger projection at `data/proyeccion-pax.parquet` (kept out of git).
    `pnpm dev` and `pnpm build` prepare the data automatically before starting.
 
 3. test the project
@@ -92,50 +92,72 @@ some visits.
 
 ## Data
 
-`scripts/prepare.sql` reads `data/source.xlsx` (kept out of git) and writes
-`public/data/pax.parquet` (in git: the GitHub workflow only builds). It uses four sheets:
+`scripts/prepare.sql` reads two inputs and writes `public/data/pax.parquet` (in git: the GitHub
+workflow only builds):
 
-- `Capacidad aplanada`: passengers and booths per 10-minute segment and process.
-- `capacidad_aduanas_sag`: the channel rules, one row per range of passengers per hour, with the
-  columns `pax_min`, `pax_max`, `channels_open`, `sc_channels` and `k9_channels`.
-- `porticos`: the pórticos rules, the same way, with the columns `pax_min`, `pax_max` and
-  `porticos`.
-- `avsec`: the AVSEC machine rules, one row per range of passengers who leave in 10 minutes,
-  with the columns `pax_min`, `pax_max` and `maquinas`.
+- `data/proyeccion-pax.parquet` (kept out of git): passengers and booths per 10-minute segment and
+  process. The script reads its columns `dt_segmento`, `tipo`, `pax`, `pdi_npu` and
+  `cap_aplanada`, and ignores the rest.
+- `data/reglas.json` (in git): the rules that give the channels, pórticos and AVSEC machines for
+  a number of passengers.
 
-In all three rule sheets the last range leaves `pax_max` empty.
+`data/reglas.json` has three lists of ranges of passengers, from the fewest passengers up, with
+each range an object on its own line:
+
+| List | Passengers | Values of each range |
+|---|---|---|
+| `capacidad_aduanas_sag` | arriving in 60 minutes | `sc_channels`, `k9_channels` |
+| `porticos` | arriving in 60 minutes | `porticos` |
+| `avsec` | leaving in 10 minutes | `maquinas` |
+
+```json
+"avsec": [
+  {"pax_min": 0, "pax_max": 100, "maquinas": 2},
+  {"pax_min": 101, "pax_max": 170, "maquinas": 4},
+  {"pax_min": 171, "pax_max": 210, "maquinas": 5},
+  {"pax_min": 211, "pax_max": null, "maquinas": 6}
+]
+```
+
+`pax_min` and `pax_max` are whole numbers, and both belong to the range. The first range starts
+at 0, each next one at the `pax_max` before it + 1, and the last has `"pax_max": null` (no
+maximum). The open channels are always SC + K9, so the file doesn't repeat them: the script adds
+them up (`channels_open`, which the Aduanas y SAG chart uses for the top of its axis).
 
 For each clock hour, the script takes the busiest 60 minutes of arrivals that spend at least 30
 minutes inside that hour, and gives the hour the channels and the pórticos of that number's
 ranges. It stores `sc_channels`, `k9_channels`, `porticos` and `sag_desde_min` (where those 60
-minutes start, in minutes from the start of the hour) on each arrival row, and both sets of rules
+minutes start, in minutes from the start of the hour) on each arrival row, and both lists of rules
 in the file's metadata.
 
 The AVSEC page gives each 10-minute segment of departures the machines of the range its
 passengers fall in (rounded to a whole number), and its table shows each hour's maximum. The
-script checks the `avsec` sheet and stores its rules in the file's metadata, but no column: each
+script checks the `avsec` list and stores its rules in the file's metadata, but no column: each
 segment's machines follow from its own passengers, so the page works them out
 (`src/data/avsec.ts`) and the file stays 2.5 KB smaller.
 
-If a rule sheet breaks a rule (a gap or overlap between ranges, SC + K9 different from
-`channels_open`, an empty cell), the script stops with a message that names the sheet and the
-Excel row, and the data file stays as it was.
+If a list breaks these rules (a gap or overlap between ranges, a missing value, a number below 0
+or with decimals), the script stops with a message that names the list and the range's place in
+it, such as `data/reglas.json, avsec range 2: pax_min must be 101 (1 above the pax_max before it)`,
+and the data file stays as it was.
 
-To change the data or the rules: edit the Excel, run `pnpm dev`, check the pages, and commit
-`public/data/pax.parquet` before pushing. No code changes are needed.
+To change the data or the rules: replace the projection or edit `data/reglas.json`, run
+`pnpm dev`, check the pages, and commit `public/data/pax.parquet` (and `data/reglas.json`, if it
+changed) before pushing. No code changes are needed.
 
 `pnpm dev` and `pnpm build` run `scripts/prepare-data.mjs` first. It compares SHA-256 hashes of
-the workbook, SQL and Parquet with the last successful preparation, cached in
-`data/.prepared.json` (also kept out of git). It regenerates on the first run with a workbook,
+the projection, the rules, the SQL and the Parquet with the last successful preparation, cached in
+`data/.prepared.json` (also kept out of git). It regenerates on the first run with a projection,
 when an input changes, or when the Parquet is missing or has changed outside the script. A
 terminal notice says why it is regenerating and reminds you to review and commit the result.
 Unchanged files are reused, so restarting dev or building does not rewrite the file or its
-"Datos actualizados" timestamp. The check runs at startup; after editing Excel with dev
+"Datos actualizados" timestamp. The check runs at startup; after changing an input with dev
 already running, restart `pnpm dev`.
 
-If the workbook is absent (as in GitHub Actions or a code-only checkout), the commands use the
-existing Parquet with a warning that its freshness cannot be checked. If both files are
-missing, or if preparation fails, dev/build stops. DuckDB is needed only when regenerating;
+If the projection is absent (as in GitHub Actions or a code-only checkout), the commands use the
+existing Parquet with a warning that its freshness cannot be checked. So changing the rules needs
+the projection too: without it, the Parquet keeps the rules it was made with. If the projection
+and the Parquet are both missing, or if preparation fails, dev/build stops. DuckDB is needed only when regenerating;
 it runs with `-bail` so validation errors stop before the final write.
 
 To prepare without starting dev, or to force a refresh:

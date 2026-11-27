@@ -20,17 +20,18 @@ export interface PaxRow {
 	sag_desde_min: number | null
 }
 
-/** A row of the capacidad_aduanas_sag sheet: the channels for a range of passengers per hour. */
+/** A range of capacidad_aduanas_sag (data/reglas.json): the channels for a range of passengers per hour. */
 export interface SagRule {
 	pax_min: number
 	/** null in the last range: no maximum */
 	pax_max: number | null
+	/** sc_channels + k9_channels, added by prepare.sql (the JSON doesn't repeat it) */
 	channels_open: number
 	sc_channels: number
 	k9_channels: number
 }
 
-/** A row of the porticos sheet: the pórticos for a range of passengers per hour. */
+/** A range of porticos (data/reglas.json): the pórticos for a range of passengers per hour. */
 export interface PorticoRule {
 	pax_min: number
 	/** null in the last range: no maximum */
@@ -38,7 +39,7 @@ export interface PorticoRule {
 	porticos: number
 }
 
-/** A row of the avsec sheet: the AVSEC machines for a range of passengers who leave in 10 minutes. */
+/** A range of avsec (data/reglas.json): the AVSEC machines for a range of passengers who leave in 10 minutes. */
 export interface AvsecRule {
 	pax_min: number
 	/** null in the last range: no maximum */
