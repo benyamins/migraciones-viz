@@ -13,7 +13,6 @@ const names = [
   'chart-line',
   'circle-alert',
   'external-link',
-  'message-square-text',
   'table',
   // used internally by Nuxt UI (appConfig.ui.icons)
   'check',

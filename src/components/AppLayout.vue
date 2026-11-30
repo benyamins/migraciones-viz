@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { es } from '@nuxt/ui/locale'
+import { useTemplateRef } from 'vue'
 import logoJac from '../assets/logo-jac.svg'
 import { pageHref } from '../composables/selectedDay'
-import { APP_NAME, PAGES, SURVEY, type PageId } from '../site'
+import { APP_NAME, PAGES, type PageId } from '../site'
+import AppFooter from './AppFooter.vue'
 import PageHeader from './PageHeader.vue'
+import SurveyBanner from './SurveyBanner.vue'
 
 defineProps<{
 	/** The page on screen: its link is marked as the current one, and its title goes on top. */
@@ -15,6 +18,9 @@ defineProps<{
 }>()
 
 const links = Object.entries(PAGES) as [PageId, (typeof PAGES)[PageId]][]
+
+// When the survey banner closes, the focus goes to what came after it: the app's name.
+const siteName = useTemplateRef<HTMLAnchorElement>('site-name')
 </script>
 
 <template>
@@ -31,8 +37,13 @@ const links = Object.entries(PAGES) as [PageId, (typeof PAGES)[PageId]][]
 			Saltar al contenido principal
 		</a>
 
-		<!-- In dark mode the page is darker than the cards, so cards still read as raised -->
-		<div class="min-h-dvh bg-muted dark:bg-(--ui-color-neutral-950)">
+		<!--
+			In dark mode the page is darker than the cards, so cards still read as raised.
+			A column, so on a short page (an error) the footer still sits at the bottom.
+		-->
+		<div class="flex min-h-dvh flex-col bg-muted dark:bg-(--ui-color-neutral-950)">
+			<SurveyBanner @closed="siteName?.focus()" />
+
 			<header class="border-b border-default bg-default">
 				<!--
 					87.5rem = USWDS "widescreen" container: dashboards benefit from the extra width.
@@ -65,6 +76,7 @@ const links = Object.entries(PAGES) as [PageId, (typeof PAGES)[PageId]][]
 							page links below, it carries the selected day (see selectedDay.ts).
 						-->
 						<a
+							ref="site-name"
 							:href="pageHref(PAGES.pasajeros)"
 							class="self-start rounded-xs text-lg/6 font-bold text-highlighted hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:text-xl/7"
 						>
@@ -72,32 +84,11 @@ const links = Object.entries(PAGES) as [PageId, (typeof PAGES)[PageId]][]
 						</a>
 					</div>
 					<!--
-						The survey, left of the color mode toggle. Outlined, so it stays quieter than the
-						page: USWDS keeps the links at the top right of its extended header low-key.
-						It's a link to another site, so USWDS's external-link rules apply: the
-						external-link icon after the text, rel="noreferrer" (Nuxt UI adds
-						"noopener noreferrer"), and a new tab that screen readers hear about.
-						The text shows from md up; below, it would push the app's name onto a second
-						line, so the survey is a square icon: a speech bubble, since an external-link
-						icon alone doesn't say where it goes. On phones both buttons are 44px, one above
-						the other: the header is as tall as the logo there, so they fit and the app's
-						name keeps its width. Both buttons take the links' focus outline.
+						44px on phones, for thumbs. It takes the links' focus outline: Nuxt UI's own is
+						faint. The survey isn't up here: this corner reads as settings, and on phones
+						it only fits an icon (see SurveyBanner.vue and AppFooter.vue).
 					-->
-					<div class="mt-2 flex shrink-0 gap-2 max-sm:flex-col sm:mt-3 sm:items-start">
-						<UButton
-							:to="SURVEY.href"
-							target="_blank"
-							:label="SURVEY.label"
-							:aria-label="SURVEY.name"
-							leading-icon="i-lucide-message-square-text"
-							trailing-icon="i-lucide-external-link"
-							color="neutral"
-							variant="outline"
-							class="justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-md:px-1.5 max-sm:size-11"
-							:ui="{ label: 'max-md:hidden', leadingIcon: 'md:hidden', trailingIcon: 'size-4 max-md:hidden' }"
-						/>
-						<UColorModeButton class="justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-sm:size-11" />
-					</div>
+					<UColorModeButton class="mt-2 shrink-0 justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-sm:size-11 sm:mt-3" />
 
 					<!--
 						USWDS: the current page is marked with aria-current and a 4px underline in the
@@ -127,10 +118,12 @@ const links = Object.entries(PAGES) as [PageId, (typeof PAGES)[PageId]][]
 				The skip link's target. Top padding from sm up: the 24px the logo can hang below the
 				header, and some air. No side padding on phones: the cards go edge to edge.
 			-->
-			<main id="main-content" tabindex="-1" class="mx-auto max-w-[87.5rem] pt-6 pb-4 outline-none sm:px-6 sm:pt-10 sm:pb-6">
+			<main id="main-content" tabindex="-1" class="mx-auto w-full max-w-[87.5rem] flex-1 pt-6 pb-4 outline-none sm:px-6 sm:pt-10 sm:pb-6">
 				<PageHeader :page="PAGES[page]" :loading="loading" :updated-at="updatedAt" />
 				<slot />
 			</main>
+
+			<AppFooter />
 		</div>
 	</UApp>
 </template>

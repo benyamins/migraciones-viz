@@ -92,10 +92,17 @@ some visits.
 
 ## Survey
 
-The "Responder encuesta" button in the header of every page, left of the color mode toggle, opens
-the dashboard's survey in Google Forms, in a new tab. Its link and text are `SURVEY` in
-`src/site.ts`. If Enhanced measurement's outbound clicks are on (GA's default), GA counts clicks
-on it.
+Every page invites people to answer the dashboard's survey, in Google Forms, from two places:
+
+- A banner at the top, during the pilot (`src/components/SurveyBanner.vue`). Closing it, or
+  opening the survey from it, hides it for good in that browser: `localStorage` keeps the survey's
+  link under `survey-banner-closed`, so a new link in `SURVEY` shows the banner to everyone again.
+  When the pilot ends, remove `<SurveyBanner>` from `src/components/AppLayout.vue`.
+- The footer, "Ayúdanos a mejorar el tablero" (`src/components/AppFooter.vue`), which stays.
+
+Both open the survey in a new tab. Its link is `SURVEY` in `src/site.ts`. If Enhanced
+measurement's outbound clicks are on (GA's default), GA counts clicks on them, and the click's
+Link ID says which one: `encuesta-aviso` (the banner) or `encuesta-pie` (the footer).
 
 `scripts/survey-form.gs`, a Google Apps Script, builds the form: five questions, about a minute.
 Its first comment says how to run it and how to score the answers. To change the questions, edit
