@@ -90,6 +90,18 @@ GA sets its cookies (`_ga`, `_ga_VDFNKX9E0S`); GA4 doesn't keep IP addresses. Vi
 Reports → Realtime within seconds, and in the other reports after a day or two. Ad blockers hide
 some visits.
 
+## Survey
+
+The "Responder encuesta" button in the header of every page, left of the color mode toggle, opens
+the dashboard's survey in Google Forms, in a new tab. Its link and text are `SURVEY` in
+`src/site.ts`. If Enhanced measurement's outbound clicks are on (GA's default), GA counts clicks
+on it.
+
+`scripts/survey-form.gs`, a Google Apps Script, builds the form: five questions, about a minute.
+Its first comment says how to run it and how to score the answers. To change the questions, edit
+the script and run it again: it replaces the form's questions, and stops if the form already has
+responses.
+
 ## Data
 
 `scripts/prepare.sql` reads two inputs and writes `public/data/pax.parquet` (in git: the GitHub

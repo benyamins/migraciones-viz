@@ -7,6 +7,21 @@
 /** Shown in the header of every page and at the end of each tab title. */
 export const APP_NAME = 'Capacidad Nuevo Pudahuel'
 
+/**
+ * The survey on the dashboard, in Google Forms. The header links to it from every page, left of
+ * the color mode toggle. scripts/survey-form.gs builds the form.
+ */
+export const SURVEY = {
+	href: 'https://docs.google.com/forms/d/e/1FAIpQLScjS5rhwsHwJbOLGUOKR8-cedJGFokEjbwL82e695Ypcff_JA/viewform?usp=publish-editor',
+	/** Button text from md up, led by a verb as USWDS asks. Below md the button shows only an icon. */
+	label: 'Responder encuesta',
+	/**
+	 * The button's name for screen readers. It starts with the visible text, and ends as USWDS's
+	 * external links do: another site, in a new tab.
+	 */
+	name: 'Responder encuesta sobre el tablero (sitio externo, se abre en otra pestaña)',
+}
+
 export interface Page {
 	/** The page's HTML file, in the project root. */
 	file: string

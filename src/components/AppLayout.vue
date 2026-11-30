@@ -2,7 +2,7 @@
 import { es } from '@nuxt/ui/locale'
 import logoJac from '../assets/logo-jac.svg'
 import { pageHref } from '../composables/selectedDay'
-import { APP_NAME, PAGES, type PageId } from '../site'
+import { APP_NAME, PAGES, SURVEY, type PageId } from '../site'
 import PageHeader from './PageHeader.vue'
 
 defineProps<{
@@ -71,7 +71,33 @@ const links = Object.entries(PAGES) as [PageId, (typeof PAGES)[PageId]][]
 							{{ APP_NAME }}
 						</a>
 					</div>
-					<UColorModeButton class="mt-2 shrink-0 justify-center max-sm:size-11 sm:mt-3" />
+					<!--
+						The survey, left of the color mode toggle. Outlined, so it stays quieter than the
+						page: USWDS keeps the links at the top right of its extended header low-key.
+						It's a link to another site, so USWDS's external-link rules apply: the
+						external-link icon after the text, rel="noreferrer" (Nuxt UI adds
+						"noopener noreferrer"), and a new tab that screen readers hear about.
+						The text shows from md up; below, it would push the app's name onto a second
+						line, so the survey is a square icon: a speech bubble, since an external-link
+						icon alone doesn't say where it goes. On phones both buttons are 44px, one above
+						the other: the header is as tall as the logo there, so they fit and the app's
+						name keeps its width. Both buttons take the links' focus outline.
+					-->
+					<div class="mt-2 flex shrink-0 gap-2 max-sm:flex-col sm:mt-3 sm:items-start">
+						<UButton
+							:to="SURVEY.href"
+							target="_blank"
+							:label="SURVEY.label"
+							:aria-label="SURVEY.name"
+							leading-icon="i-lucide-message-square-text"
+							trailing-icon="i-lucide-external-link"
+							color="neutral"
+							variant="outline"
+							class="justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-md:px-1.5 max-sm:size-11"
+							:ui="{ label: 'max-md:hidden', leadingIcon: 'md:hidden', trailingIcon: 'size-4 max-md:hidden' }"
+						/>
+						<UColorModeButton class="justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary max-sm:size-11" />
+					</div>
 
 					<!--
 						USWDS: the current page is marked with aria-current and a 4px underline in the
