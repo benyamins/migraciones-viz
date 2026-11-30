@@ -5,29 +5,37 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import test from 'node:test'
 
-// Exercise the CLI in disposable checkouts. The fake DuckDB records invocations and can fail
-// before writing, so these tests need neither DuckDB nor the private projection.
-function fixture(t, { source = true, output = true, duckdb = true } = {}) {
+// Exercise the CLI in disposable checkouts. The fake DuckDB records which SQL it ran and can fail
+// before writing, so these tests need neither DuckDB nor the private sources. By default there
+// are no student groups, as in a checkout before they existed.
+function fixture(t, { source = true, output = true, duckdb = true, giras = false, girasOutput = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'prepare-data-test-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   for (const dir of ['scripts', 'data', 'public/data', 'bin']) mkdirSync(join(root, dir), { recursive: true })
   copyFileSync(new URL('./prepare-data.mjs', import.meta.url), join(root, 'scripts/prepare-data.mjs'))
   writeFileSync(join(root, 'scripts/prepare.sql'), 'SELECT 1;')
-  // The rules are tracked, so every checkout has them; the projection is private.
+  writeFileSync(join(root, 'scripts/prepare-giras.sql'), 'SELECT 2;')
+  // The rules are tracked, so every checkout has them; the sources are private.
   writeFileSync(join(root, 'data/reglas.json'), 'rules v1')
+  writeFileSync(join(root, 'data/reglas-giras.json'), 'group rules v1')
   if (source) writeFileSync(join(root, 'data/proyeccion-pax.parquet'), 'projection v1')
   if (output) writeFileSync(join(root, 'public/data/pax.parquet'), 'committed parquet')
+  if (giras) writeFileSync(join(root, 'data/proyeccion-giras.parquet'), 'groups v1')
+  if (girasOutput) writeFileSync(join(root, 'public/data/giras.parquet'), 'committed groups')
   if (duckdb) {
     writeFileSync(join(root, 'bin/duckdb'), `#!/usr/bin/env node
-const { readFileSync, writeFileSync, existsSync } = require('node:fs')
+const { appendFileSync, readFileSync, writeFileSync } = require('node:fs')
 const assert = require('node:assert/strict')
-assert.deepEqual(process.argv.slice(2), ['-bail', '-c', '.read ./scripts/prepare.sql'])
-const count = existsSync('calls') ? Number(readFileSync('calls')) + 1 : 1
-writeFileSync('calls', String(count))
-if (readFileSync('scripts/prepare.sql', 'utf8').includes('FAIL')) process.exit(1)
-writeFileSync('public/data/pax.parquet', 'generated parquet ' + count)
+const [bail, command, read] = process.argv.slice(2)
+assert.deepEqual([bail, command], ['-bail', '-c'])
+const sql = read.match(/^\\.read \\.\\/scripts\\/(prepare(-giras)?\\.sql)$/)[1]
+appendFileSync('calls', sql + '\\n')
+if (readFileSync('scripts/' + sql, 'utf8').includes('FAIL')) process.exit(1)
+const output = sql === 'prepare.sql' ? 'public/data/pax.parquet' : 'public/data/giras.parquet'
+writeFileSync(output, 'generated ' + readFileSync('calls', 'utf8').length)
 `, { mode: 0o755 })
   }
+  const ran = () => existsSync(join(root, 'calls')) ? readFileSync(join(root, 'calls'), 'utf8').split('\n').filter(Boolean) : []
   return {
     run: (...args) => {
       const result = spawnSync(process.execPath, [join(root, 'scripts/prepare-data.mjs'), ...args], {
@@ -42,7 +50,9 @@ writeFileSync('public/data/pax.parquet', 'generated parquet ' + count)
     path: name => join(root, name),
     read: name => readFileSync(join(root, name), 'utf8'),
     write: (name, content) => writeFileSync(join(root, name), content),
-    calls: () => existsSync(join(root, 'calls')) ? Number(readFileSync(join(root, 'calls'))) : 0,
+    // The SQL files DuckDB ran, in order, and how many
+    ran,
+    calls: () => ran().length,
   }
 }
 
@@ -126,4 +136,67 @@ test('a refresh without DuckDB fails with an actionable error', t => {
   assert.match(result.stderr, /DuckDB is required/)
   assert.equal(existsSync(f.path('data/.prepared.json')), false)
   assert.equal(f.read('public/data/pax.parquet'), 'committed parquet')
+})
+
+test('without the student groups or their Parquet, the site builds without them', t => {
+  const f = fixture(t)
+  const result = f.run()
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stderr, /goes without the student groups/)
+  assert.equal(existsSync(f.path('public/data/giras.parquet')), false)
+  assert.deepEqual(f.ran(), ['prepare.sql'])
+})
+
+test('without their source, committed student groups are used as they are', t => {
+  const f = fixture(t, { girasOutput: true })
+  const result = f.run('--force')
+  assert.equal(result.status, 0, result.stderr)
+  assert.match(result.stderr, /No data\/proyeccion-giras\.parquet; using existing public\/data\/giras\.parquet/)
+  assert.equal(f.read('public/data/giras.parquet'), 'committed groups')
+  assert.deepEqual(f.ran(), ['prepare.sql'])
+})
+
+test('each Parquet is refreshed from its own inputs only', t => {
+  const f = fixture(t, { giras: true })
+  assert.equal(f.run().status, 0)
+  assert.deepEqual(f.ran(), ['prepare.sql', 'prepare-giras.sql'])
+  for (const [name, expected] of [
+    ['data/proyeccion-giras.parquet', ['prepare-giras.sql']],
+    ['data/reglas-giras.json', ['prepare-giras.sql']],
+    ['scripts/prepare-giras.sql', ['prepare-giras.sql']],
+    ['public/data/giras.parquet', ['prepare-giras.sql']],
+    ['data/proyeccion-pax.parquet', ['prepare.sql']],
+    ['data/reglas.json', ['prepare.sql']],
+  ]) {
+    const before = f.calls()
+    f.write(name, `changed ${name}`)
+    const result = f.run()
+    assert.equal(result.status, 0, result.stderr)
+    assert.ok(result.stderr.includes(`Changed: ${name}`), result.stderr)
+    assert.deepEqual(f.ran().slice(before), expected, name)
+  }
+  assert.match(f.run().stdout, /unchanged; using existing public\/data\/giras\.parquet/)
+})
+
+test('a cache from before the student groups keeps the passengers current', t => {
+  const f = fixture(t, { giras: true })
+  assert.equal(f.run().status, 0)
+  // That cache held the passengers' hashes alone, at the top level
+  f.write('data/.prepared.json', JSON.stringify(JSON.parse(f.read('data/.prepared.json')).pax))
+  const result = f.run()
+  assert.equal(result.status, 0, result.stderr)
+  assert.deepEqual(f.ran(), ['prepare.sql', 'prepare-giras.sql', 'prepare-giras.sql'])
+})
+
+test('failed student groups stop dev/build but keep the passengers prepared', t => {
+  const f = fixture(t, { giras: true })
+  f.write('scripts/prepare-giras.sql', 'FAIL')
+  const failure = f.run()
+  assert.equal(failure.status, 1)
+  assert.match(failure.stderr, /dev\/build stopped. Fix the student groups/)
+  assert.equal(existsSync(f.path('public/data/giras.parquet')), false)
+  f.write('scripts/prepare-giras.sql', 'SELECT 3;')
+  assert.equal(f.run().status, 0)
+  // The passengers ran once: the failure didn't lose their cache
+  assert.deepEqual(f.ran(), ['prepare.sql', 'prepare-giras.sql', 'prepare-giras.sql'])
 })

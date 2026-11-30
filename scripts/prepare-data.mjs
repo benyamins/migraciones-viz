@@ -1,19 +1,33 @@
-// Refresh the tracked Parquet only when one of its inputs changes: the passenger projection, the
-// rules or the SQL. The projection and the cache live in the ignored data/ directory, so CI has
-// neither and builds with the committed Parquet; the rules beside them are tracked.
+// Refresh each tracked Parquet only when one of its inputs changes. Two files, each with its own
+// source, rules and SQL: the passengers (pax.parquet) and the student groups (giras.parquet). So
+// new groups, or a new rule for them, leave pax.parquet and its "Datos actualizados" time alone.
+// The sources and the cache live in the ignored data/ directory, so CI has none and builds with
+// the committed Parquet files; the rules beside them are tracked.
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const root = new URL('../', import.meta.url)
-// Hashed to tell when the Parquet is out of date. Only the projection may be absent.
-const inputs = {
-  source: 'data/proyeccion-pax.parquet',
-  rules: 'data/reglas.json',
-  sql: 'scripts/prepare.sql',
-}
-const outputPath = 'public/data/pax.parquet'
+const preparations = [
+  {
+    name: 'pax',
+    label: 'passenger projection',
+    // Hashed to tell when the Parquet is out of date. Only the source may be absent.
+    inputs: { source: 'data/proyeccion-pax.parquet', rules: 'data/reglas.json', sql: 'scripts/prepare.sql' },
+    output: 'public/data/pax.parquet',
+    // Every page needs it: without the projection and the Parquet, stop
+    required: true,
+  },
+  {
+    name: 'giras',
+    label: 'student groups',
+    inputs: { source: 'data/proyeccion-giras.parquet', rules: 'data/reglas-giras.json', sql: 'scripts/prepare-giras.sql' },
+    output: 'public/data/giras.parquet',
+    // The pages work without it
+    required: false,
+  },
+]
 const cachePath = 'data/.prepared.json'
 
 function readOptional(path) {
@@ -29,43 +43,50 @@ function hash(contents) {
   return createHash('sha256').update(contents).digest('hex')
 }
 
-function hashInputs() {
+function hashInputs(inputs) {
   return Object.fromEntries(Object.entries(inputs).map(([key, path]) => [key, hash(readFileSync(new URL(path, root)))]))
 }
 
+/** The hashes of each file's last successful preparation, by name. */
 function readCache() {
+  let cache
   try {
-    return JSON.parse(readOptional(cachePath)?.toString() ?? 'null')
+    cache = JSON.parse(readOptional(cachePath)?.toString() ?? 'null')
   } catch (error) {
-    if (error instanceof SyntaxError) return null
+    if (error instanceof SyntaxError) return {}
     throw error
   }
+  if (!cache || typeof cache !== 'object' || Array.isArray(cache)) return {}
+  // Before the student groups, the cache held only the passengers' hashes
+  return 'source' in cache ? { pax: cache } : cache
 }
 
-function prepare() {
-  const args = process.argv.slice(2)
-  if (args.some(arg => arg !== '--force')) {
-    throw new Error('Usage: pnpm data:prepare [--force]')
-  }
-  const force = args.includes('--force')
+/** Prepares one file if it's out of date. Returns its new cache entry, or nothing if it didn't run. */
+function prepareOne({ label, inputs, output: outputPath, required }, previous, force) {
   const source = readOptional(inputs.source)
   const output = readOptional(outputPath)
 
   if (!source) {
-    if (force || !output?.length) {
-      throw new Error(`Add ${inputs.source} before preparing data; no passenger projection is available.`)
+    if (output?.length) {
+      if (required && force) {
+        throw new Error(`Add ${inputs.source} before preparing data; no ${label} is available.`)
+      }
+      console.warn(`[data] No ${inputs.source}; using existing ${outputPath}. Its freshness cannot be checked.`)
+      return
     }
-    console.warn(`[data] No ${inputs.source}; using existing ${outputPath}. Its freshness cannot be checked.`)
+    if (required) {
+      throw new Error(`Add ${inputs.source} before preparing data; no ${label} is available.`)
+    }
+    console.warn(`[data] No ${inputs.source} and no ${outputPath}; the site goes without the ${label}.`)
     return
   }
 
   const current = {
-    ...hashInputs(),
+    ...hashInputs(inputs),
     output: output?.length ? hash(output) : null,
   }
-  const previous = readCache()
   if (!force && current.output && Object.keys(current).every(key => current[key] === previous?.[key])) {
-    console.log('[data] Inputs unchanged; using existing Parquet.')
+    console.log(`[data] Inputs unchanged; using existing ${outputPath}.`)
     return
   }
 
@@ -75,7 +96,7 @@ function prepare() {
   console.warn(`[data] ${reason}. Regenerating ${outputPath}…`)
   mkdirSync(new URL('public/data/', root), { recursive: true })
   // Stop at the first SQL error, before the final COPY can overwrite valid data.
-  const result = spawnSync('duckdb', ['-bail', '-c', '.read ./scripts/prepare.sql'], {
+  const result = spawnSync('duckdb', ['-bail', '-c', `.read ./${inputs.sql}`], {
     cwd: fileURLToPath(root),
     stdio: 'inherit',
   })
@@ -84,18 +105,34 @@ function prepare() {
   }
   if (result.error) throw result.error
   if (result.status !== 0) {
-    throw new Error('Data preparation failed; dev/build stopped. Fix the projection, rules or SQL and retry.')
+    throw new Error(`Data preparation failed; dev/build stopped. Fix the ${label}, rules or SQL and retry.`)
   }
 
   const prepared = readOptional(outputPath)
   if (!prepared?.length) throw new Error(`DuckDB did not produce ${outputPath}.`)
   // Do not mark data as current if an input changed while DuckDB was reading it.
-  const after = hashInputs()
+  const after = hashInputs(inputs)
   if (Object.keys(inputs).some(key => after[key] !== current[key])) {
     throw new Error('An input changed during preparation; rerun the command.')
   }
-  writeFileSync(new URL(cachePath, root), `${JSON.stringify({ ...current, output: hash(prepared) }, null, 2)}\n`)
   console.warn(`[data] Updated ${outputPath}. Review it and commit it with any rules or SQL changes before publishing.`)
+  return { ...current, output: hash(prepared) }
+}
+
+function prepare() {
+  const args = process.argv.slice(2)
+  if (args.some(arg => arg !== '--force')) {
+    throw new Error('Usage: pnpm data:prepare [--force]')
+  }
+  const force = args.includes('--force')
+  const cache = readCache()
+  for (const preparation of preparations) {
+    const entry = prepareOne(preparation, cache[preparation.name], force)
+    if (!entry) continue
+    cache[preparation.name] = entry
+    // Saved after each file, so a failure in the next one doesn't redo this one
+    writeFileSync(new URL(cachePath, root), `${JSON.stringify(cache, null, 2)}\n`)
+  }
 }
 
 try {

@@ -47,6 +47,31 @@ export interface AvsecRule {
 	maquinas: number
 }
 
+/**
+ * A student group's flight (gira de estudio) from Nuevo Pudahuel, as returned by loadGiras
+ * (src/data/load.ts). International flights only: scripts/prepare-giras.sql leaves out those to
+ * Chilean airports.
+ */
+export interface GiraRow {
+	/** The flight's day, 'YYYY-MM-DD', also while its STD is pending. */
+	fecha_vuelo: string
+	/** Scheduled departure, local 'HH:MM'. Null while pending. */
+	std_local: string | null
+	/**
+	 * When the group presents at the airport: the STD minus the hours in data/reglas-giras.json, as
+	 * local wall-clock time 'YYYY-MM-DDTHH:MM:SS' like PaxRow's dt_segmento. On the day before
+	 * for an early STD. Null while the STD is pending.
+	 */
+	dt_presentacion: string | null
+	/** The airline's ICAO code, such as 'SKU' (Sky) or 'JAT' (JetSMART). */
+	aerolinea: string
+	/** The flight number without the airline's code, such as '630'; it can carry letters. Null for a charter without one. */
+	numero_vuelo: string | null
+	student_pax: number
+	/** The destination's ICAO code, such as 'SBFL' (Florianópolis). Null when the list doesn't say. */
+	aeropuerto_destino: string | null
+}
+
 /** Process shown for each direction (the source's `proceso` column maps 1:1 to `tipo`). */
 export const PROCESOS: Record<Tipo, string> = {
 	llegada: 'Inmigración',

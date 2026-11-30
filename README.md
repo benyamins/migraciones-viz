@@ -44,7 +44,8 @@ mise use -g duckdb node pnpm
 pnpm install
 ```
 
-2. place the passenger projection at `data/proyeccion-pax.parquet` (kept out of git).
+2. place the passenger projection at `data/proyeccion-pax.parquet` and, if you have them, the
+   student groups at `data/proyeccion-giras.parquet` (both kept out of git).
    `pnpm dev` and `pnpm build` prepare the data automatically before starting.
 
 3. test the project
@@ -160,15 +161,20 @@ or with decimals), the script stops with a message that names the list and the r
 it, such as `data/reglas.json, avsec range 2: pax_min must be 101 (1 above the pax_max before it)`,
 and the data file stays as it was.
 
-To change the data or the rules: replace the projection or edit `data/reglas.json`, run
-`pnpm dev`, check the pages, and commit `public/data/pax.parquet` (and `data/reglas.json`, if it
-changed) before pushing. No code changes are needed.
+To change the data or the rules: replace the projection or the student groups, or edit
+`data/reglas.json` or `data/reglas-giras.json`, run `pnpm dev`, check the pages, and commit the
+Parquet files that changed in `public/data/` (and the rules, if they changed) before pushing. No
+code changes are needed.
 
-`pnpm dev` and `pnpm build` run `scripts/prepare-data.mjs` first. It compares SHA-256 hashes of
-the projection, the rules, the SQL and the Parquet with the last successful preparation, cached in
-`data/.prepared.json` (also kept out of git). It regenerates on the first run with a projection,
-when an input changes, or when the Parquet is missing or has changed outside the script. A
-terminal notice says why it is regenerating and reminds you to review and commit the result.
+`pnpm dev` and `pnpm build` run `scripts/prepare-data.mjs` first. It prepares each Parquet on its
+own: `pax.parquet` from the projection, `data/reglas.json` and `prepare.sql`, and `giras.parquet`
+from the student groups, `data/reglas-giras.json` and `prepare-giras.sql`. For each one, it
+compares SHA-256 hashes of those inputs and of the Parquet with its last successful preparation,
+cached in `data/.prepared.json` (also kept out of git). It regenerates on the first run with a
+source, when an input changes, or when the Parquet is missing or has changed outside the script.
+So the groups and their rule never rewrite `pax.parquet` or its "Datos actualizados" time, and
+the projection and its rules never rewrite `giras.parquet`. A terminal notice says why it is
+regenerating and reminds you to review and commit the result.
 Unchanged files are reused, so restarting dev or building does not rewrite the file or its
 "Datos actualizados" timestamp. The check runs at startup; after changing an input with dev
 already running, restart `pnpm dev`.
@@ -177,13 +183,43 @@ If the projection is absent (as in GitHub Actions or a code-only checkout), the 
 existing Parquet with a warning that its freshness cannot be checked. So changing the rules needs
 the projection too: without it, the Parquet keeps the rules it was made with. If the projection
 and the Parquet are both missing, or if preparation fails, dev/build stops. DuckDB is needed only when regenerating;
-it runs with `-bail` so validation errors stop before the final write.
+it runs with `-bail` so validation errors stop before the final write. The student groups work
+the same way, except that without them and without `giras.parquet`, dev/build go on: the site
+works without the groups.
 
 To prepare without starting dev, or to force a refresh:
 ```bash
 pnpm data:prepare
 pnpm data:prepare --force
 ```
-The original `duckdb -bail -c ".read ./scripts/prepare.sql"` also works, but does not update the
-cache, so the next dev/build prepares once more. Use `data:prepare` for the cached path; a
-package script named `prepare` would also run during dependency installation.
+The original `duckdb -bail -c ".read ./scripts/prepare.sql"` also works (and `prepare-giras.sql`
+for the groups), but does not update the cache, so the next dev/build prepares once more. Use
+`data:prepare` for the cached path; a package script named `prepare` would also run during
+dependency installation.
+
+### Student groups
+
+`scripts/prepare-giras.sql` writes `public/data/giras.parquet` (in git), the flights of student
+groups (giras de estudio) that leave Nuevo Pudahuel, from two inputs:
+
+- `data/proyeccion-giras.parquet` (kept out of git), which jac-etl writes from the lists of
+  groups: one row per group's flight. The script reads its columns `fecha_vuelo`, `std_local`
+  (local time, null while the STD is pending), `aerolinea` and `aeropuerto_destino` (ICAO codes),
+  `numero_vuelo` (text: it can carry letters) and `student_pax`, and ignores the rest.
+- `data/reglas-giras.json` (in git): `presentacion_horas_antes_std`, how many hours before its STD
+  a group presents at the airport. Above 0 and below 24, in whole minutes (such as 3 or 2.5). A
+  file apart from `data/reglas.json`, so changing it leaves `pax.parquet` alone.
+
+The script leaves out the flights to Chilean airports, whose ICAO codes start with `SC` (such as
+`SCIP`, Isla de Pascua): their groups don't go through PDI or the international terminal. A flight
+without a destination stays. It adds `dt_presentacion`, the STD minus those hours, as local
+wall-clock time like `dt_segmento`: on the day before for an early STD, and null while the STD is
+pending. It doesn't publish `agencia`: whether the agencies can be public isn't settled, and this
+repo and its site are public. The file's metadata holds when the script ran and the hours.
+
+It stops with a message if a row has no `fecha_vuelo`, a `student_pax` that isn't above 0, or an
+airline or destination that isn't an ICAO code: an IATA code such as `IPC` would let a domestic
+flight through. When it runs, it prints how many flights and students the file holds, how many
+STDs are pending and how many domestic flights it left out.
+
+`loadGiras()` in `src/data/load.ts` reads the file. No page shows it yet.
