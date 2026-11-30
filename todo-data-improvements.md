@@ -32,10 +32,15 @@ The gain is clarity, not size: the file then holds what the dashboard depends on
 that could disagree with `dt_segmento` or `tipo`. It shrinks only from 325 KB to about 311 KB,
 since the repeated columns compress well.
 
-- [ ] In the projection build, write only the six columns marked Keep, with the same names and
+- [x] In the projection build, write only the six columns marked Keep, with the same names and
       types: `dt_segmento` TIMESTAMP, `tipo` VARCHAR, `pax` DOUBLE, `pdi_npu` and
       `cap_aplanada` INTEGER, `archivo` VARCHAR.
-- [ ] In `scripts/prepare.sql`, update the comment above `read_parquet`, which names some of the
+- [x] In `scripts/prepare.sql`, update the comment above `read_parquet`, which names some of the
       dropped columns. Nothing else changes: the script picks its columns by name.
-- [ ] Run `pnpm data:prepare` and check that `public/data/pax.parquet` keeps the same rows; only
+- [x] Run `pnpm data:prepare` and check that `public/data/pax.parquet` keeps the same rows; only
       its "Datos actualizados" time changes.
+
+Done on 2026-11-30: 311,731 bytes, the same 51,840 rows in the six columns. From the old and the
+new file, `scripts/prepare.sql` writes the same `public/data/pax.parquet`. It differs from the one
+committed before in 61 rows, by 0.1 passengers: DuckDB 2.0.1 rounds a `pax` such as 109.35 (stored
+as 109.3499…) to 109.3, where the DuckDB that built the previous file gave 109.4.

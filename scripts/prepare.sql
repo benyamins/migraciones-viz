@@ -10,7 +10,7 @@ SELECT
     ,ROUND(pax::DOUBLE, 1)::DECIMAL(9, 1) AS pax
     ,pdi_npu::INTEGER AS pdi_npu
     ,cap_aplanada::INTEGER AS cap_aplanada
--- Its other columns (proceso, tipo_dia, date, minutos_nivel, archivo…) aren't needed
+-- Its other column, archivo (the workbook each day came from), isn't needed
 FROM read_parquet('data/proyeccion-pax.parquet')
 ;
 
