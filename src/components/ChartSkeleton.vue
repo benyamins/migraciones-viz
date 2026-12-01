@@ -1,28 +1,21 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import type { GirasForDay } from '../data/giras'
 
 // The async chart's props (rows, day...) also reach this placeholder: only its class and the
 // student groups are used
 defineOptions({ inheritAttrs: false })
 
-const props = withDefaults(defineProps<{
+withDefaults(defineProps<{
 	/** Width of each legend item, in the chart's legend order. Default: CapacityChart's three. */
 	legend?: string[]
 	/**
-	 * CapacityChart's student groups and process, on PDI: the placeholder then holds the place of
-	 * what GirasStrip shows, with its button and blocks when the day has flights.
+	 * CapacityChart's student groups, on PDI's departures: the placeholder then holds the place of
+	 * their strip (GirasStrip), with its button and blocks when the day has flights.
 	 */
 	giras?: GirasForDay
-	arrivals?: boolean
 }>(), {
 	legend: () => ['w-48', 'w-22', 'w-36'],
 })
-
-const flights = computed(() => (props.giras?.timed.length ?? 0) + (props.giras?.pending.length ?? 0))
-// GirasStrip shows nothing on Inmigración for a day without groups, and no blocks there
-const strip = computed(() => props.giras && (!props.arrivals || flights.value > 0))
-const blocks = computed(() => !props.arrivals && !!props.giras?.timed.length)
 </script>
 
 <template>
@@ -41,16 +34,16 @@ const blocks = computed(() => !props.arrivals && !!props.giras?.timed.length)
 				</div>
 				<USkeleton class="h-5 w-40" />
 			</div>
-			<div v-if="strip" class="mt-5">
+			<div v-if="giras" class="mt-5">
 				<div class="flex items-start justify-between gap-4">
 					<div>
 						<USkeleton class="h-5 w-36" />
-						<!-- on phones the text under the title takes 2 lines on Inmigración, 3 with blocks -->
-						<USkeleton :class="['mt-0.5 h-5 w-48 sm:w-80', { 'max-sm:h-10': arrivals, 'max-sm:h-15': blocks }]" />
+						<!-- on phones the text under the title takes 3 lines with blocks -->
+						<USkeleton :class="['mt-0.5 h-5 w-48 sm:w-80', { 'max-sm:h-15': giras.timed.length }]" />
 					</div>
-					<USkeleton v-if="flights" :class="['h-10 max-sm:h-11', arrivals ? 'w-44' : 'w-28']" />
+					<USkeleton v-if="giras.timed.length || giras.pending.length" class="h-10 w-28 max-sm:h-11" />
 				</div>
-				<USkeleton v-if="blocks" class="mt-2 h-10 max-sm:h-11" />
+				<USkeleton v-if="giras.timed.length" class="mt-2 h-10 max-sm:h-11" />
 			</div>
 			<USkeleton class="mt-3 h-80 sm:h-96" />
 		</div>

@@ -18,18 +18,8 @@ const props = defineProps<{
 	day: string
 	/** Process name, used in the description for screen readers. */
 	proceso: string
-	/**
-	 * The day's student groups, above the chart: their strip on Emigración, and on Inmigración a
-	 * line with their count and a button to Emigración (see GirasStrip).
-	 */
+	/** The day's student groups, shown above the chart: on Emigración only (see DailyView). */
 	giras?: GirasForDay
-	/** True on Inmigración. */
-	arrivals?: boolean
-}>()
-
-const emit = defineEmits<{
-	/** The student groups' "Ver en Emigración" (see GirasStrip). */
-	showDepartures: []
 }>()
 
 interface SeriesDef {
@@ -66,11 +56,18 @@ const showPax = ref(true)
 
 /**
  * Where the x axis runs, from 00:00 to 24:00, in px from the chart's left and right edges. The
- * y axes' labels set it (containLabel), so it changes with the day, the passengers switch and the
- * width: the strip of student groups reads it after every draw to line its hours up with the
+ * y axes' labels set it (see `grid` below), so it changes with the day, the passengers switch and
+ * the width: the strip of student groups reads it after every draw to line its hours up with the
  * chart's. Undefined until the chart first draws.
  */
 const axis = shallowRef<{ left: number; right: number; width: number }>()
+
+/**
+ * The width of the legend the strip puts left of its blocks (see GirasStrip): the x axis starts
+ * at least that far in, so the legend fits above the y axis' labels. 0 without blocks.
+ */
+const legendWidth = ref(0)
+const gutter = computed(() => props.giras?.timed.length ? legendWidth.value : 0)
 
 function onDrawn(chart: EChartsType) {
 	const start = wallClockToMs(`${props.day}T00:00:00`)
@@ -82,15 +79,16 @@ function onDrawn(chart: EChartsType) {
 	if (!now || now.left !== next.left || now.right !== next.right || now.width !== next.width) axis.value = next
 }
 
-// A block of the strip must be wide enough to tap: 40px with a finger, 30px with a mouse (WCAG
-// asks 24px at least, 44px at best; at 44, a 360px phone's blocks of four hours, 43.5px, would
-// take six, off its axis' labels). Where an hour is narrower, as on phones (11px), a block
-// takes 2, 3, 4 or 6 hours, from 00:00, so it still starts on the chart's hour lines.
+// A block of the strip must be wide enough to tap: 40px with a finger, 28px with a mouse, where
+// its button (4px less) has WCAG's 24px minimum, so a 1280px laptop keeps blocks of one hour
+// (29px). WCAG's best is 44px; at 44, a 360px phone's blocks of four hours (40px) would take six,
+// off its axis' labels. Where an hour is narrower, as on phones (10px), a block takes 2, 3, 4 or 6
+// hours, from 00:00, so it still starts on the chart's hour lines.
 const coarsePointer = useMediaQuery('(pointer: coarse)')
 const hoursPerBlock = computed(() => {
 	if (!axis.value) return 1
 	const hour = axis.value.width / 24
-	const narrowest = coarsePointer.value ? 40 : 30
+	const narrowest = coarsePointer.value ? 40 : 28
 	return [1, 2, 3, 4].find(hours => hours * hour >= narrowest) ?? 6
 })
 
@@ -183,7 +181,16 @@ const option = computed<EChartsOption>(() => {
 		},
 		textStyle: { fontFamily: FONT },
 		animationDurationUpdate: 300,
-		grid: { left: 0, right: 8, top: 32, bottom: 0, containLabel: true },
+		// The axis starts `gutter` px in, or further when the y axis' labels need more room: they
+		// stay inside the chart (outerBounds), on every side, as with ECharts' old containLabel.
+		grid: {
+			left: gutter.value,
+			right: 8,
+			top: 32,
+			bottom: 0,
+			outerBounds: { left: 0, right: 8, top: 32, bottom: 0 },
+			outerBoundsContain: 'axisLabel',
+		},
 		tooltip: { ...tooltipStyle(theme), trigger: 'axis', formatter: tooltip },
 		// the same hourly x axis as SagChart
 		...dayAxis(props.day, theme),
@@ -216,13 +223,12 @@ const option = computed<EChartsOption>(() => {
 		</div>
 		<GirasStrip
 			v-if="giras"
+			v-model:legend-width="legendWidth"
 			class="mt-5"
 			:day="day"
 			:giras="giras"
 			:hours-per-block="hoursPerBlock"
 			:axis="axis"
-			:arrivals="arrivals"
-			@show-departures="emit('showDepartures')"
 		/>
 		<EChart :option="option" class="mt-3 h-80 sm:h-96" @drawn="onDrawn" />
 	</figure>

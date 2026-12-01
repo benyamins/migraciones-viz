@@ -45,10 +45,7 @@ const dayRows = computed(() =>
 	(byDay.value.get(day.value) ?? []).filter(row => row.tipo === tipo.value),
 )
 
-/**
- * The day's student groups. They are departures: Emigración shows them over its chart, and
- * Inmigración, which PDI opens on, says how many there are and links to Emigración.
- */
+/** The day's student groups. They are departures: Emigración shows them over its chart. */
 const dayGiras = computed<GirasForDay>(() => {
 	return {
 		...girasOfDay(props.giras?.rows ?? [], day.value),
@@ -57,6 +54,7 @@ const dayGiras = computed<GirasForDay>(() => {
 		error: props.girasError,
 	}
 })
+const hasGiras = computed(() => dayGiras.value.timed.length + dayGiras.value.pending.length > 0)
 
 const tipoTabs = (Object.keys(PROCESOS) as Tipo[]).map(value => ({ label: PROCESOS[value], value }))
 const viewTabs = [
@@ -88,7 +86,26 @@ const viewTabs = [
 			<div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row sm:flex-wrap sm:gap-6">
 				<fieldset>
 					<legend class="mb-1.5 text-sm font-medium text-toned">Proceso</legend>
-					<UTabs v-model="tipo" :items="tipoTabs" :content="false" :ui="TABS_UI" />
+					<UTabs v-model="tipo" :items="tipoTabs" :content="false" :ui="TABS_UI">
+						<!--
+							A plane on Emigración when the day has student groups, on both processes: PDI
+							opens on Inmigración, and the groups are on Emigración. The browser's tooltip
+							(the `title`, which USWDS tooltips build on) says what it means, over the whole
+							tab: `after:` covers it. Screen readers hear it in the tab's name. Phones show
+							the plane alone; the strip on Emigración says the rest.
+						-->
+						<template #trailing="{ item }">
+							<span
+								v-if="item.value === 'salida' && hasGiras"
+								title="Giras de estudio en este día"
+								class="flex after:absolute after:inset-0"
+							>
+								<!-- blue like the strip's own plane; white on the selected tab -->
+								<UIcon name="i-lucide-plane-takeoff" class="size-4 group-data-[state=inactive]:text-primary" />
+								<span class="sr-only">, giras de estudio en este día</span>
+							</span>
+						</template>
+					</UTabs>
 				</fieldset>
 				<DayPicker v-if="day" v-model="day" :days="days" />
 			</div>
@@ -101,9 +118,7 @@ const viewTabs = [
 				:rows="dayRows"
 				:day="day"
 				:proceso="PROCESOS[tipo]"
-				:giras="dayGiras"
-				:arrivals="tipo === 'llegada'"
-				@show-departures="tipo = 'salida'"
+				:giras="tipo === 'salida' ? dayGiras : undefined"
 			/>
 			<!--
 				contain-size: this column doesn't add its own height to the grid row, so the row is
@@ -115,13 +130,12 @@ const viewTabs = [
 					where the chart and its strip are hidden. Without the blocks: no x axis here.
 				-->
 				<GirasStrip
+					v-if="tipo === 'salida'"
 					class="mb-6 border-b border-default pb-5 lg:hidden"
 					:day="day"
 					:giras="dayGiras"
 					:hours-per-block="1"
 					summary-only
-					:arrivals="tipo === 'llegada'"
-					@show-departures="tipo = 'salida'"
 				/>
 				<HourlyTable :rows="dayRows" class="lg:h-full" />
 			</div>

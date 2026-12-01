@@ -67,7 +67,10 @@ const sections = computed(() => [
 				</p>
 				<!-- the popover's own outline: it sits at the end of the page, outside the card's -->
 				<h2 class="text-lg/7 font-semibold text-highlighted">{{ title }}</h2>
-				<p class="text-sm text-toned">{{ summary }}</p>
+				<!-- as in the strip: the flights without a time stand out a little -->
+				<p class="text-sm text-toned">
+					{{ summary }}<template v-if="pending?.length"> · <span class="font-semibold text-highlighted">{{ integer.format(pending.length) }}&nbsp;sin hora</span></template>
+				</p>
 			</div>
 			<UButton
 				icon="i-lucide-x"
@@ -81,9 +84,10 @@ const sections = computed(() => [
 
 		<div class="min-h-0 overflow-y-auto overscroll-contain px-4">
 			<section v-for="section in sections" :key="section.key">
+				<!-- The flights without a time stand out a little: their heading is as dark as the flights -->
 				<h3
 					v-if="section.heading"
-					class="border-t border-default pt-3 text-xs font-semibold tracking-wide text-muted uppercase"
+					class="border-t border-default pt-3 text-xs font-semibold tracking-wide text-highlighted uppercase"
 				>
 					{{ section.heading }}
 				</h3>
