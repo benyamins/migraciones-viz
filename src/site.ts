@@ -8,9 +8,9 @@
 export const APP_NAME = 'Capacidad Nuevo Pudahuel'
 
 /**
- * The survey on the dashboard, in Google Forms (scripts/survey-form.gs builds it). Every page
- * links to it twice: from a banner at the top during the pilot (SurveyBanner.vue), and from the
- * footer (AppFooter.vue). Changing the link shows the banner again to those who closed it.
+ * The survey on the dashboard, in Google Forms. Every page links to it twice: from a banner at
+ * the top during the pilot (SurveyBanner.vue), and from the footer (AppFooter.vue). Changing the
+ * link shows the banner again to those who closed it.
  */
 export const SURVEY = {
 	href: 'https://docs.google.com/forms/d/e/1FAIpQLScjS5rhwsHwJbOLGUOKR8-cedJGFokEjbwL82e695Ypcff_JA/viewform?usp=publish-editor',
