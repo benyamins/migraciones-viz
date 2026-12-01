@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatUpdatedAt } from '../data/days'
 import type { Page } from '../site'
 
 defineProps<{
@@ -8,12 +9,6 @@ defineProps<{
 	/** When scripts/prepare.sql generated the data. */
 	updatedAt?: Date
 }>()
-
-// Chile's time whatever the viewer's zone, 24-hour clock like the charts: '29 sept 2026, 13:34'
-const updatedFormat = new Intl.DateTimeFormat('es-CL', {
-	day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
-	hourCycle: 'h23', timeZone: 'America/Santiago',
-})
 </script>
 
 <template>
@@ -32,7 +27,7 @@ const updatedFormat = new Intl.DateTimeFormat('es-CL', {
 			<!-- the hidden ": " separates the two lines for screen readers and copy-paste -->
 			<span class="block text-xs text-muted">Datos actualizados<span class="sr-only">: </span></span>
 			<time :datetime="updatedAt.toISOString()" class="block text-sm font-medium text-highlighted">
-				{{ updatedFormat.format(updatedAt) }}
+				{{ formatUpdatedAt(updatedAt) }}
 			</time>
 		</p>
 	</div>

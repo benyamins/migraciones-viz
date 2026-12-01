@@ -62,6 +62,17 @@ export function formatShortMonth(month: string): string {
 	return shortMonth.format(wallClockToMs(`${month}-01T00:00:00`))
 }
 
+// Chile's time whatever the viewer's zone, 24-hour clock like the charts
+const updatedFormat = new Intl.DateTimeFormat('es-CL', {
+	day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+	hourCycle: 'h23', timeZone: 'America/Santiago',
+})
+
+/** When a data file was prepared (a real instant), in Chile: '29 sept 2026, 13:34' */
+export function formatUpdatedAt(date: Date): string {
+	return updatedFormat.format(date)
+}
+
 /** 'YYYY-MM-DD' → 1 (Monday) to 7 (Sunday) */
 export function isoWeekday(day: string): number {
 	return new Date(wallClockToMs(`${day}T00:00:00`)).getUTCDay() || 7

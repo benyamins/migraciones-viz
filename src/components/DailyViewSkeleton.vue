@@ -1,5 +1,10 @@
 <script setup lang="ts">
+import { readQuery } from '../composables/urlQuery'
 import ChartSkeleton from './ChartSkeleton.vue'
+
+// Departures (from a link with ?proceso=salida) show the student groups over the chart. Before
+// the data, whether the day has any is unknown: the placeholder holds the place of a day without
+const giras = readQuery('proceso') === 'salida' ? { timed: [], pending: [] } : undefined
 </script>
 
 <template>
@@ -33,7 +38,7 @@ import ChartSkeleton from './ChartSkeleton.vue'
 			</div>
 
 			<div class="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-0">
-				<ChartSkeleton class="lg:pr-6" />
+				<ChartSkeleton class="lg:pr-6" :giras="giras" />
 				<div class="hidden overflow-hidden lg:block lg:border-l lg:border-default lg:pl-6 lg:contain-size">
 					<USkeleton class="h-5 w-36" />
 					<USkeleton class="h-4 w-72" />

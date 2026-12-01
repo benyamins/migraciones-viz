@@ -11,7 +11,7 @@ Published on GitHub Pages at https://jac-mtt.github.io/dashboard-capacidad-amb/ 
 | Page | URL | Shows |
 |---|---|---|
 | Pasajeros | `/` | Passengers per hour for one month: cards with the three busiest days and the three busiest 60 minutes, and a day × hour heatmap with each day's total and hora punta (its busiest 60 minutes). On the current month the cards count from today, without today's 60 minutes that have begun; on other months, the whole month |
-| PDI | `/pdi` | Projected booths (NPU/PDI) and proposed capacity every 10 minutes, with the passengers |
+| PDI | `/pdi` | Projected booths (NPU/PDI) and proposed capacity every 10 minutes, with the passengers. On Emigración, the student groups' flights (giras de estudio) above the chart |
 | Aduanas y SAG | `/aduanas-sag` | Open SC and K9 channels and pórticos every 10 minutes, with the arriving passengers |
 | AVSEC | `/avsec` | AVSEC machines every 10 minutes, with the departing passengers |
 
@@ -222,4 +222,23 @@ airline or destination that isn't an ICAO code: an IATA code such as `IPC` would
 flight through. When it runs, it prints how many flights and students the file holds, how many
 STDs are pending and how many domestic flights it left out.
 
-`loadGiras()` in `src/data/load.ts` reads the file. No page shows it yet.
+`loadGiras()` in `src/data/load.ts` reads the file, and PDI shows it on Emigración
+(`src/components/GirasStrip.vue`), between the chart's legend and the chart:
+
+- A strip as long as the x axis, from 00:00 to 24:00, with a block for each hour in which groups
+  present at the airport, under the chart's hour: a plane and the number of flights. A flight goes
+  by its presentation time, not its STD: the chart's passengers are those presenting at the
+  control, and a group leaving at 15:30 has gone through emigración by then. So a flight at 01:30
+  is on the day before, at 22:30. The chart says where its axis runs after each draw
+  (`EChart.vue`'s `drawn` event), so the blocks follow it when the axes' labels or the width change.
+- A block must be wide enough to tap: 40px with a finger, 30px with a mouse. Where an hour is
+  narrower, a block takes 2, 3, 4 or 6 hours, from 00:00, as the axis' labels do (4 on a phone).
+- A block opens its flights, and "Ver lista" all the day's, including those whose STD is pending
+  ("sin hora"), in a popover that a click, a tap or Enter opens and Escape closes: presentation
+  and STD, the flight and airline in ICAO and IATA, the destination, and the students. Not a
+  tooltip: USWDS keeps those for short text that isn't needed, and phones have no hover.
+- Above it, the day's flights and students, or "Ninguna en la planilla para este día". In the
+  table view on phones and tablets, the same line and "Ver lista", without the blocks.
+
+`src/data/aviation.ts` has the airlines' and airports' IATA codes and names. Its airlines are
+those jac-etl knows; an airline or destination missing there shows its ICAO code alone.

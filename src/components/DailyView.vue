@@ -3,10 +3,13 @@ import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { usePageDay } from '../composables/selectedDay'
 import { readQuery, writeQuery } from '../composables/urlQuery'
 import { formatLongDate, groupByDay } from '../data/days'
+import { girasOfDay, type GirasForDay } from '../data/giras'
+import type { GirasData } from '../data/load'
 import { isTipo, PROCESOS, type PaxRow, type Tipo } from '../data/types'
 import { TABS_UI } from '../lib/controls'
 import ChartSkeleton from './ChartSkeleton.vue'
 import DayPicker from './DayPicker.vue'
+import GirasStrip from './GirasStrip.vue'
 import HourlyTable from './HourlyTable.vue'
 
 // Loaded on demand: ECharts (~170 KB gzipped) goes into its own chunk, which downloads
@@ -16,7 +19,12 @@ const CapacityChart = defineAsyncComponent({
 	loadingComponent: ChartSkeleton,
 })
 
-const props = defineProps<{ rows: PaxRow[] }>()
+const props = defineProps<{
+	rows: PaxRow[]
+	/** The student groups' flights (undefined when giras.parquet couldn't be loaded). */
+	giras?: GirasData
+	girasError?: Error
+}>()
 
 // Derived state: computed values update automatically when props.rows changes.
 const byDay = computed(() => groupByDay(props.rows))
@@ -36,6 +44,17 @@ watch(tipo, value => writeQuery({ proceso: value }))
 const dayRows = computed(() =>
 	(byDay.value.get(day.value) ?? []).filter(row => row.tipo === tipo.value),
 )
+
+/** The day's student groups, on Emigración only: they are departures. */
+const dayGiras = computed<GirasForDay | undefined>(() => {
+	if (tipo.value !== 'salida') return undefined
+	return {
+		...girasOfDay(props.giras?.rows ?? [], day.value),
+		updatedAt: props.giras?.updatedAt,
+		horasAntes: props.giras?.presentacionHorasAntes,
+		error: props.girasError,
+	}
+})
 
 const tipoTabs = (Object.keys(PROCESOS) as Tipo[]).map(value => ({ label: PROCESOS[value], value }))
 const viewTabs = [
@@ -80,12 +99,25 @@ const viewTabs = [
 				:rows="dayRows"
 				:day="day"
 				:proceso="PROCESOS[tipo]"
+				:giras="dayGiras"
 			/>
 			<!--
 				contain-size: this column doesn't add its own height to the grid row, so the row is
 				as tall as the chart, and the table scrolls inside that height (see HourlyTable).
 			-->
 			<div :class="['lg:border-l lg:border-default lg:pl-6 lg:contain-size', { 'max-lg:hidden': view !== 'table' }]">
+				<!--
+					The student groups' summary and list for the table view on phones and tablets,
+					where the chart and its strip are hidden. Without the blocks: no x axis here.
+				-->
+				<GirasStrip
+					v-if="dayGiras"
+					class="mb-6 border-b border-default pb-5 lg:hidden"
+					:day="day"
+					:giras="dayGiras"
+					:hours-per-block="1"
+					summary-only
+				/>
 				<HourlyTable :rows="dayRows" class="lg:h-full" />
 			</div>
 		</div>

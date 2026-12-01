@@ -8,4 +8,4 @@ import { SVGRenderer } from 'echarts/renderers'
 echarts.use([LineChart, GridComponent, TooltipComponent, AriaComponent, SVGRenderer])
 
 export { echarts }
-export type { EChartsOption, TooltipComponentFormatterCallbackParams } from 'echarts'
+export type { EChartsOption, EChartsType, TooltipComponentFormatterCallbackParams } from 'echarts'
