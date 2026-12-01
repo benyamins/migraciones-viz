@@ -1,10 +1,11 @@
 // Refresh each tracked Parquet only when one of its inputs changes. Two files, each with its own
-// source, rules and SQL: the passengers (pax.parquet) and the student groups (giras.parquet). So
-// new groups, or a new rule for them, leave pax.parquet and its "Datos actualizados" time alone.
+// source, rules and SQL: the passengers (pax.parquet) and the student groups (giras.parquet, which
+// also takes the airlines' and airports' names from the dimensions workbook). So new groups, or a
+// new rule for them, leave pax.parquet and its "Datos actualizados" time alone.
 // The sources and the cache live in the ignored data/ directory, so CI has none and builds with
 // the committed Parquet files; the rules beside them are tracked.
 import { createHash } from 'node:crypto'
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
@@ -13,7 +14,8 @@ const preparations = [
   {
     name: 'pax',
     label: 'passenger projection',
-    // Hashed to tell when the Parquet is out of date. Only the source may be absent.
+    // Hashed to tell when the Parquet is out of date. Only the source may be absent: without
+    // another input, preparing stops and says which.
     inputs: { source: 'data/proyeccion-pax.parquet', rules: 'data/reglas.json', sql: 'scripts/prepare.sql' },
     output: 'public/data/pax.parquet',
     // Every page needs it: without the projection and the Parquet, stop
@@ -22,7 +24,16 @@ const preparations = [
   {
     name: 'giras',
     label: 'student groups',
-    inputs: { source: 'data/proyeccion-giras.parquet', rules: 'data/reglas-giras.json', sql: 'scripts/prepare-giras.sql' },
+    inputs: {
+      source: 'data/proyeccion-giras.parquet',
+      dims: 'data/dimensiones.xlsx',
+      rules: 'data/reglas-giras.json',
+      sql: 'scripts/prepare-giras.sql',
+    },
+    // How to add an input that a checkout doesn't bring, said when it's missing
+    setup: {
+      dims: 'Link it to the dimensions workbook jac-etl reads (its JAC_ETL_REPORTE_DIMENSIONES_FILE): ln -s <that file> data/dimensiones.xlsx',
+    },
     output: 'public/data/giras.parquet',
     // The pages work without it
     required: false,
@@ -62,7 +73,7 @@ function readCache() {
 }
 
 /** Prepares one file if it's out of date. Returns its new cache entry, or nothing if it didn't run. */
-function prepareOne({ label, inputs, output: outputPath, required }, previous, force) {
+function prepareOne({ label, inputs, setup, output: outputPath, required }, previous, force) {
   const source = readOptional(inputs.source)
   const output = readOptional(outputPath)
 
@@ -79,6 +90,12 @@ function prepareOne({ label, inputs, output: outputPath, required }, previous, f
     }
     console.warn(`[data] No ${inputs.source} and no ${outputPath}; the site goes without the ${label}.`)
     return
+  }
+  // With the source, the rest must be there too (a broken link counts as missing)
+  for (const [key, path] of Object.entries(inputs)) {
+    if (key !== 'source' && !existsSync(new URL(path, root))) {
+      throw new Error(`Add ${path} before preparing the ${label}.${setup?.[key] ? ` ${setup[key]}` : ''}`)
+    }
   }
 
   const current = {

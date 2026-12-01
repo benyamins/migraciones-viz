@@ -7,8 +7,9 @@ import test from 'node:test'
 
 // Exercise the CLI in disposable checkouts. The fake DuckDB records which SQL it ran and can fail
 // before writing, so these tests need neither DuckDB nor the private sources. By default there
-// are no student groups, as in a checkout before they existed.
-function fixture(t, { source = true, output = true, duckdb = true, giras = false, girasOutput = false } = {}) {
+// are no student groups, as in a checkout before they existed; with them comes the dimensions
+// workbook their names are read from, unless `dims` is false.
+function fixture(t, { source = true, output = true, duckdb = true, giras = false, dims = giras, girasOutput = false } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'prepare-data-test-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   for (const dir of ['scripts', 'data', 'public/data', 'bin']) mkdirSync(join(root, dir), { recursive: true })
@@ -21,6 +22,7 @@ function fixture(t, { source = true, output = true, duckdb = true, giras = false
   if (source) writeFileSync(join(root, 'data/proyeccion-pax.parquet'), 'projection v1')
   if (output) writeFileSync(join(root, 'public/data/pax.parquet'), 'committed parquet')
   if (giras) writeFileSync(join(root, 'data/proyeccion-giras.parquet'), 'groups v1')
+  if (dims) writeFileSync(join(root, 'data/dimensiones.xlsx'), 'dimensions v1')
   if (girasOutput) writeFileSync(join(root, 'public/data/giras.parquet'), 'committed groups')
   if (duckdb) {
     writeFileSync(join(root, 'bin/duckdb'), `#!/usr/bin/env node
@@ -162,6 +164,7 @@ test('each Parquet is refreshed from its own inputs only', t => {
   assert.deepEqual(f.ran(), ['prepare.sql', 'prepare-giras.sql'])
   for (const [name, expected] of [
     ['data/proyeccion-giras.parquet', ['prepare-giras.sql']],
+    ['data/dimensiones.xlsx', ['prepare-giras.sql']],
     ['data/reglas-giras.json', ['prepare-giras.sql']],
     ['scripts/prepare-giras.sql', ['prepare-giras.sql']],
     ['public/data/giras.parquet', ['prepare-giras.sql']],
@@ -199,4 +202,17 @@ test('failed student groups stop dev/build but keep the passengers prepared', t 
   assert.equal(f.run().status, 0)
   // The passengers ran once: the failure didn't lose their cache
   assert.deepEqual(f.ran(), ['prepare.sql', 'prepare-giras.sql', 'prepare-giras.sql'])
+})
+
+test('the student groups stop without the dimensions workbook and say how to add it', t => {
+  const f = fixture(t, { giras: true, dims: false })
+  const failure = f.run()
+  assert.equal(failure.status, 1)
+  assert.match(failure.stderr, /Add data\/dimensiones\.xlsx before preparing the student groups\. Link it to the dimensions workbook/)
+  // The passengers are prepared; the groups' SQL never ran
+  assert.deepEqual(f.ran(), ['prepare.sql'])
+  assert.equal(existsSync(f.path('public/data/giras.parquet')), false)
+  f.write('data/dimensiones.xlsx', 'dimensions v1')
+  assert.equal(f.run().status, 0)
+  assert.deepEqual(f.ran(), ['prepare.sql', 'prepare-giras.sql'])
 })

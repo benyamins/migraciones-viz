@@ -45,7 +45,9 @@ pnpm install
 ```
 
 2. place the passenger projection at `data/proyeccion-pax.parquet` and, if you have them, the
-   student groups at `data/proyeccion-giras.parquet` (both kept out of git).
+   student groups at `data/proyeccion-giras.parquet` (both kept out of git). With the groups, link
+   the dimensions workbook that jac-etl reads (its `JAC_ETL_REPORTE_DIMENSIONES_FILE`) at
+   `data/dimensiones.xlsx`, once: `ln -s <that file> data/dimensiones.xlsx`.
    `pnpm dev` and `pnpm build` prepare the data automatically before starting.
 
 3. test the project
@@ -168,7 +170,8 @@ code changes are needed.
 
 `pnpm dev` and `pnpm build` run `scripts/prepare-data.mjs` first. It prepares each Parquet on its
 own: `pax.parquet` from the projection, `data/reglas.json` and `prepare.sql`, and `giras.parquet`
-from the student groups, `data/reglas-giras.json` and `prepare-giras.sql`. For each one, it
+from the student groups, the dimensions workbook, `data/reglas-giras.json` and `prepare-giras.sql`.
+For each one, it
 compares SHA-256 hashes of those inputs and of the Parquet with its last successful preparation,
 cached in `data/.prepared.json` (also kept out of git). It regenerates on the first run with a
 source, when an input changes, or when the Parquet is missing or has changed outside the script.
@@ -200,12 +203,19 @@ dependency installation.
 ### Student groups
 
 `scripts/prepare-giras.sql` writes `public/data/giras.parquet` (in git), the flights of student
-groups (giras de estudio) that leave Nuevo Pudahuel, from two inputs:
+groups (giras de estudio) that leave Nuevo Pudahuel, from three inputs:
 
 - `data/proyeccion-giras.parquet` (kept out of git), which jac-etl writes from the lists of
   groups: one row per group's flight. The script reads its columns `fecha_vuelo`, `std_local`
   (local time, null while the STD is pending), `aerolinea` and `aeropuerto_destino` (ICAO codes),
-  `numero_vuelo` (text: it can carry letters) and `student_pax`, and ignores the rest.
+  `numero_vuelo` (text: it can carry letters) and `student_pax`, and ignores the rest. jac-etl
+  keeps only the codes, checking each new list against the dimensions workbook.
+- `data/dimensiones.xlsx` (kept out of git), a link to that workbook: the airlines' IATA codes and
+  names (sheet `dim_aerolinea`, `iata` and `nombre`) and the destinations' IATA codes and cities
+  (`dim_aeropuerto`, `iata` and `ciudad`), by ICAO code (`oaci`). Each code's current row
+  (`vigente_hasta` empty), or its latest if a later edit closed it, so the flights stored before
+  keep a name. Read on every preparation, so an edit to the workbook reaches every flight, old
+  ones too.
 - `data/reglas-giras.json` (in git): `presentacion_horas_antes_std`, how many hours before its STD
   a group presents at the airport. Above 0 and below 24, in whole minutes (such as 3 or 2.5). A
   file apart from `data/reglas.json`, so changing it leaves `pax.parquet` alone.
@@ -214,13 +224,20 @@ The script leaves out the flights to Chilean airports, whose ICAO codes start wi
 `SCIP`, Isla de Pascua): their groups don't go through PDI or the international terminal. A flight
 without a destination stays. It adds `dt_presentacion`, the STD minus those hours, as local
 wall-clock time like `dt_segmento`: on the day before for an early STD, and null while the STD is
-pending. It doesn't publish `agencia`: whether the agencies can be public isn't settled, and this
-repo and its site are public. The file's metadata holds when the script ran and the hours.
+pending. Beside each code, it adds the workbook's names (`aerolinea_iata`, `aerolinea_nombre`,
+`destino_iata`, `destino_ciudad`). It doesn't publish `agencia`: whether the agencies can be
+public isn't settled, and this repo and its site are public. The file's metadata holds the hours
+and when jac-etl last changed the flights, copied from its file ("Giras actualizadas" on the
+site), not when the script ran: a new rule or a new copy of the workbook doesn't make the groups
+newer, and the same flights, rule and names give the same file, byte for byte, so nothing to
+commit.
 
 It stops with a message if a row has no `fecha_vuelo`, a `student_pax` that isn't above 0, or an
 airline or destination that isn't an ICAO code: an IATA code such as `IPC` would let a domestic
-flight through. When it runs, it prints how many flights and students the file holds, how many
-STDs are pending and how many domestic flights it left out.
+flight through. Also if a flight the site shows has an airline or destination missing from the
+workbook, with two current rows there, or without a name or city, and if jac-etl's file doesn't
+say when it changed. When it runs, it prints how many flights and students the file holds, how
+many STDs are pending and how many domestic flights it left out.
 
 `loadGiras()` in `src/data/load.ts` reads the file. PDI shows it on Emigración
 (`src/components/GirasStrip.vue`), between the chart's legend and the chart:
@@ -267,6 +284,3 @@ group presents, or on its own day while its STD is pending (`summarizeGiras` in
   raised over the gaps so it covers no digit. The tooltip adds how many flights and students;
   screen readers get the flights in the cell. A note under the heatmap explains the badge.
 - The Emigración tab shows a plane in a month with groups ("Giras de estudio en este mes").
-
-`src/data/aviation.ts` has the airlines' and airports' IATA codes and names. Its airlines are
-those jac-etl knows; an airline or destination missing there shows its ICAO code alone.

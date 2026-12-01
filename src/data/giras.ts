@@ -17,7 +17,7 @@ export interface GirasDay {
 
 /** What the PDI chart needs for its strip of student groups: the day's flights and the file's facts. */
 export interface GirasForDay extends GirasDay {
-	/** When scripts/prepare-giras.sql generated the file. */
+	/** When jac-etl last changed the flights (see GirasData). */
 	updatedAt?: Date
 	/** How many hours before its STD a group presents (data/reglas-giras.json). */
 	horasAntes?: number
@@ -130,4 +130,14 @@ export function studentsOf(flights: GiraRow[]): number {
 export function hourRange(start: number, end: number): string {
 	const pad = (hour: number) => String(hour).padStart(2, '0')
 	return `${pad(start)}:00–${pad(end - 1)}:59`
+}
+
+/** An airline's or airport's two codes, the ICAO one first: 'SKU / H2', 'SBFL / FLN'. The ICAO code alone without an IATA one. */
+export function bothCodes(icao: string, iata: string | null): string {
+	return iata ? `${icao} / ${iata}` : icao
+}
+
+/** The flight in both systems, with its number once: 'SKU / H2 630'. Null when the list gives no number. */
+export function flightCodes(flight: GiraRow): string | null {
+	return flight.numero_vuelo ? `${bothCodes(flight.aerolinea, flight.aerolinea_iata)} ${flight.numero_vuelo}` : null
 }

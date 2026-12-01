@@ -65,11 +65,19 @@ export interface GiraRow {
 	dt_presentacion: string | null
 	/** The airline's ICAO code, such as 'SKU' (Sky) or 'JAT' (JetSMART). */
 	aerolinea: string
+	/** Its IATA code, such as 'H2', from data/dimensiones.xlsx. Null for an airline without one. */
+	aerolinea_iata: string | null
+	/** Its name in data/dimensiones.xlsx, such as 'JetSMART'. */
+	aerolinea_nombre: string
 	/** The flight number without the airline's code, such as '630'; it can carry letters. Null for a charter without one. */
 	numero_vuelo: string | null
 	student_pax: number
 	/** The destination's ICAO code, such as 'SBFL' (Florianópolis). Null when the list doesn't say. */
 	aeropuerto_destino: string | null
+	/** Its IATA code, such as 'FLN', from data/dimensiones.xlsx. Null without a destination or a code. */
+	destino_iata: string | null
+	/** Its city in data/dimensiones.xlsx, such as 'Florianópolis'. Null without a destination. */
+	destino_ciudad: string | null
 }
 
 /** Process shown for each direction (the source's `proceso` column maps 1:1 to `tipo`). */

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, useTemplateRef } from 'vue'
-import { airlineCodes, airlineName, airportCity, airportCodes, flightCodes } from '../data/aviation'
 import { formatShortDate, formatUpdatedAt, formatWeekdayAndDay } from '../data/days'
-import { studentsOf } from '../data/giras'
+import { bothCodes, flightCodes, studentsOf } from '../data/giras'
 import type { GiraRow } from '../data/types'
 
 const props = defineProps<{
@@ -104,7 +103,7 @@ const sections = computed(() => [
 					>
 						<div class="flex items-baseline justify-between gap-3">
 							<p class="min-w-0 font-semibold text-highlighted">
-								{{ flightCodes(flight.aerolinea, flight.numero_vuelo) ?? `${airlineCodes(flight.aerolinea)} · sin número de vuelo` }}
+								{{ flightCodes(flight) ?? `${bothCodes(flight.aerolinea, flight.aerolinea_iata)} · sin número de vuelo` }}
 							</p>
 							<p class="shrink-0 text-sm text-toned">
 								<span class="font-semibold text-highlighted">{{ integer.format(flight.student_pax) }}</span>
@@ -125,16 +124,16 @@ const sections = computed(() => [
 							<div>
 								<dt class="text-xs text-muted">Aerolínea</dt>
 								<dd class="text-highlighted">
-									{{ airlineName(flight.aerolinea) }}
-									<span class="block text-xs text-muted">{{ airlineCodes(flight.aerolinea) }}</span>
+									{{ flight.aerolinea_nombre }}
+									<span class="block text-xs text-muted">{{ bothCodes(flight.aerolinea, flight.aerolinea_iata) }}</span>
 								</dd>
 							</div>
 							<div>
 								<dt class="text-xs text-muted">Destino</dt>
 								<dd class="text-highlighted">
 									<template v-if="flight.aeropuerto_destino">
-										{{ airportCity(flight.aeropuerto_destino) }}
-										<span class="block text-xs text-muted">{{ airportCodes(flight.aeropuerto_destino) }}</span>
+										{{ flight.destino_ciudad }}
+										<span class="block text-xs text-muted">{{ bothCodes(flight.aeropuerto_destino, flight.destino_iata) }}</span>
 									</template>
 									<template v-else>Sin informar</template>
 								</dd>

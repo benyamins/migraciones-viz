@@ -82,7 +82,10 @@ interface GiraParquetRow extends Omit<GiraRow, 'fecha_vuelo' | 'std_local' | 'dt
 
 export interface GirasData {
 	rows: GiraRow[]
-	/** When scripts/prepare-giras.sql generated the file. */
+	/**
+	 * When jac-etl last changed the flights: scripts/prepare-giras.sql copies it from its file,
+	 * so a new rule or new names don't make the groups look newer.
+	 */
 	updatedAt?: Date
 	/** How many hours before its STD a group presents at the airport (data/reglas-giras.json). */
 	presentacionHorasAntes?: number
