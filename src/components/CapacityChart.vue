@@ -63,11 +63,12 @@ const showPax = ref(true)
 const axis = shallowRef<{ left: number; right: number; width: number }>()
 
 /**
- * The width of the legend the strip puts left of its blocks (see GirasStrip): the x axis starts
- * at least that far in, so the legend fits above the y axis' labels. 0 without blocks.
+ * How far in, in px, the x axis starts: room for the y axis' labels and, above them, the legend
+ * the strip of student groups puts left of its blocks ("Vuelos", 34px, and 8px before the blocks;
+ * see GirasStrip). The same on both processes and every day, with or without the strip, so the
+ * plot keeps its size and place when the process or the day changes.
  */
-const legendWidth = ref(0)
-const gutter = computed(() => props.giras?.timed.length ? legendWidth.value : 0)
+const GUTTER = 44
 
 function onDrawn(chart: EChartsType) {
 	const start = wallClockToMs(`${props.day}T00:00:00`)
@@ -181,10 +182,10 @@ const option = computed<EChartsOption>(() => {
 		},
 		textStyle: { fontFamily: FONT },
 		animationDurationUpdate: 300,
-		// The axis starts `gutter` px in, or further when the y axis' labels need more room: they
+		// The axis starts GUTTER px in, or further when the y axis' labels need more room: they
 		// stay inside the chart (outerBounds), on every side, as with ECharts' old containLabel.
 		grid: {
-			left: gutter.value,
+			left: GUTTER,
 			right: 8,
 			top: 32,
 			bottom: 0,
@@ -223,7 +224,6 @@ const option = computed<EChartsOption>(() => {
 		</div>
 		<GirasStrip
 			v-if="giras"
-			v-model:legend-width="legendWidth"
 			class="mt-5"
 			:day="day"
 			:giras="giras"

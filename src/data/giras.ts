@@ -54,6 +54,73 @@ export function blocksOf(flights: GiraRow[], hours: number): GiraBlock[] {
 	return blocks
 }
 
+/**
+ * Each day's flights by the hour their groups present: 'YYYY-MM-DD' → 24 lists, 00 to 23, for the
+ * month's heatmap. The flights whose STD is pending have no hour, so they aren't in it.
+ */
+export function girasByHour(rows: GiraRow[]): Map<string, GiraRow[][]> {
+	const days = new Map<string, GiraRow[][]>()
+	for (const row of rows) {
+		if (!row.dt_presentacion) continue
+		const day = row.dt_presentacion.slice(0, 10)
+		let hours = days.get(day)
+		if (!hours) {
+			hours = Array.from({ length: 24 }, () => [])
+			days.set(day, hours)
+		}
+		hours[Number(row.dt_presentacion.slice(11, 13))].push(row)
+	}
+	return days
+}
+
+/** What the month's card says of the student groups (see summarizeGiras). */
+export interface GirasSummary {
+	flights: number
+	students: number
+	/** How many days have groups */
+	days: number
+	/** The day with the most flights (the most students on a tie, then the earliest). Undefined without flights. */
+	busiest?: { day: string; flights: number }
+	/** Flights whose STD is pending */
+	pending: number
+}
+
+/**
+ * The student groups of a month ('YYYY-MM'), from the day `from` on ('YYYY-MM-DD') when given.
+ * Each flight counts on the day its group presents, or on its own day while its STD is pending,
+ * as on PDI (girasOfDay).
+ */
+export function summarizeGiras(rows: GiraRow[], month: string, from = ''): GirasSummary {
+	const byDay = new Map<string, GiraRow[]>()
+	for (const row of rows) {
+		const day = row.dt_presentacion?.slice(0, 10) ?? row.fecha_vuelo
+		if (!day.startsWith(month) || day < from) continue
+		const list = byDay.get(day)
+		if (list) list.push(row)
+		else byDay.set(day, [row])
+	}
+
+	let busiest: GirasSummary['busiest']
+	let busiestStudents = 0
+	for (const day of [...byDay.keys()].sort()) {
+		const flights = byDay.get(day)!
+		const students = studentsOf(flights)
+		if (!busiest || flights.length > busiest.flights || (flights.length === busiest.flights && students > busiestStudents)) {
+			busiest = { day, flights: flights.length }
+			busiestStudents = students
+		}
+	}
+
+	const all = [...byDay.values()].flat()
+	return {
+		flights: all.length,
+		students: studentsOf(all),
+		days: byDay.size,
+		busiest,
+		pending: all.filter(row => row.dt_presentacion == null).length,
+	}
+}
+
 /** All the students of some flights. */
 export function studentsOf(flights: GiraRow[]): number {
 	return flights.reduce((sum, flight) => sum + flight.student_pax, 0)

@@ -10,6 +10,7 @@ import { TABS_UI } from '../lib/controls'
 import ChartSkeleton from './ChartSkeleton.vue'
 import DayPicker from './DayPicker.vue'
 import GirasStrip from './GirasStrip.vue'
+import GirasTabMark from './GirasTabMark.vue'
 import HourlyTable from './HourlyTable.vue'
 
 // Loaded on demand: ECharts (~170 KB gzipped) goes into its own chunk, which downloads
@@ -45,7 +46,7 @@ const dayRows = computed(() =>
 	(byDay.value.get(day.value) ?? []).filter(row => row.tipo === tipo.value),
 )
 
-/** The day's student groups. They are departures: Emigración shows them over its chart. */
+/** The day's student groups. They are departures: Emigración shows them over its chart and in its table. */
 const dayGiras = computed<GirasForDay>(() => {
 	return {
 		...girasOfDay(props.giras?.rows ?? [], day.value),
@@ -87,23 +88,9 @@ const viewTabs = [
 				<fieldset>
 					<legend class="mb-1.5 text-sm font-medium text-toned">Proceso</legend>
 					<UTabs v-model="tipo" :items="tipoTabs" :content="false" :ui="TABS_UI">
-						<!--
-							A plane on Emigración when the day has student groups, on both processes: PDI
-							opens on Inmigración, and the groups are on Emigración. The browser's tooltip
-							(the `title`, which USWDS tooltips build on) says what it means, over the whole
-							tab: `after:` covers it. Screen readers hear it in the tab's name. Phones show
-							the plane alone; the strip on Emigración says the rest.
-						-->
+						<!-- A plane on Emigración when the day has student groups (see GirasTabMark) -->
 						<template #trailing="{ item }">
-							<span
-								v-if="item.value === 'salida' && hasGiras"
-								title="Giras de estudio en este día"
-								class="flex after:absolute after:inset-0"
-							>
-								<!-- blue like the strip's own plane; white on the selected tab -->
-								<UIcon name="i-lucide-plane-takeoff" class="size-4 group-data-[state=inactive]:text-primary" />
-								<span class="sr-only">, giras de estudio en este día</span>
-							</span>
+							<GirasTabMark v-if="item.value === 'salida' && hasGiras" title="Giras de estudio en este día" />
 						</template>
 					</UTabs>
 				</fieldset>
@@ -137,7 +124,12 @@ const viewTabs = [
 					:hours-per-block="1"
 					summary-only
 				/>
-				<HourlyTable :rows="dayRows" class="lg:h-full" />
+				<HourlyTable
+					:rows="dayRows"
+					:day="day"
+					:giras="tipo === 'salida' ? dayGiras : undefined"
+					class="lg:h-full"
+				/>
 			</div>
 		</div>
 		<p v-else class="p-4 text-sm text-muted sm:p-6">No hay datos para mostrar.</p>

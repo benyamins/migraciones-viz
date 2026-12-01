@@ -64,11 +64,10 @@ export function airlineCodes(icao: string): string {
 	return airline ? `${icao} / ${airline.iata}` : icao
 }
 
-/** The flight in both systems: 'SKU 630 / H2 630'. Null when the list gives no number. */
+/** The flight in both systems, with its number once: 'SKU / H2 630'. Null when the list gives no number. */
 export function flightCodes(icao: string, numero: string | null): string | null {
 	if (!numero) return null
-	const airline = AIRLINES[icao]
-	return airline ? `${icao} ${numero} / ${airline.iata} ${numero}` : `${icao} ${numero}`
+	return `${airlineCodes(icao)} ${numero}`
 }
 
 /** 'SBFL' → 'Florianópolis'; an unknown code stays as it is. */

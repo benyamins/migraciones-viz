@@ -2,10 +2,11 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { pdiDayHref } from '../composables/selectedDay'
 import { formatShortDate, formatShortWeekday, isoWeekday, todayInChile } from '../data/days'
+import { studentsOf } from '../data/giras'
 import type { DaySummary } from '../data/monthly'
 import { SEGMENTS_PER_HOUR, segmentTime, windowLabel } from '../data/segments'
-import { PROCESOS, type Tipo } from '../data/types'
-import { heatClass } from '../lib/heat'
+import { PROCESOS, type GiraRow, type Tipo } from '../data/types'
+import { GIRAS_BADGE, heatClass } from '../lib/heat'
 
 const props = defineProps<{
 	/** The month's days, in date order. */
@@ -19,11 +20,21 @@ const props = defineProps<{
 	 */
 	busiestDay?: string
 	peakDay?: string
+	/**
+	 * On Emigración in a month with groups, the student groups' flights of each day by the hour
+	 * their groups present (girasByHour): a plane marks those hours. Undefined: no planes.
+	 */
+	giras?: Map<string, GiraRow[][]>
 }>()
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 const integer = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 })
 const todayDay = todayInChile()
+
+/** The flights whose groups present in a day's hour. */
+function girasAt(day: string, hour: number): GiraRow[] {
+	return props.giras?.get(day)?.[hour] ?? []
+}
 
 /** 'mié', or 'Hoy' for today: everyone knows today's weekday. */
 function weekdayLabel(day: string) {
@@ -61,9 +72,9 @@ function peakLine(day: DaySummary, hour: number) {
 }
 
 // Hover tooltip: an extra for mouse users. The numbers are already in the cells, so keyboard,
-// screen reader and touch users don't need it. Fixed to the screen, so the scroll container
-// never clips it.
-const tip = ref<{ x: number, y: number, title: string, pax: number }>()
+// screen reader and touch users don't need it (screen readers also get the student groups' flights
+// in the cell). Fixed to the screen, so the scroll container never clips it.
+const tip = ref<{ x: number, y: number, title: string, pax: number, flights: number, students: number }>()
 
 function showTip(event: PointerEvent) {
 	// A finger covers the cell, and the tooltip would only flash until it lifts
@@ -76,11 +87,14 @@ function showTip(event: PointerEvent) {
 	}
 	const hour = Number(cell.dataset.hour)
 	const rect = cell.getBoundingClientRect()
+	const flights = girasAt(day.day, hour)
 	tip.value = {
 		x: rect.left + rect.width / 2,
 		y: rect.top,
 		title: `${formatShortDate(day.day)} · ${segmentTime(hour * SEGMENTS_PER_HOUR)}–${segmentTime((hour + 1) * SEGMENTS_PER_HOUR)}`,
 		pax: day.hours[hour],
+		flights: flights.length,
+		students: studentsOf(flights),
 	}
 }
 function hideTip() {
@@ -108,7 +122,7 @@ onBeforeUnmount(() => removeEventListener('scroll', hideTip, { capture: true }))
 			-->
 			<table class="w-full min-w-[72rem] table-fixed border-separate border-spacing-0.5 text-xs tabular-nums">
 				<caption class="sr-only">
-					Pasajeros por hora, {{ PROCESOS[tipo] }}, {{ monthLabel }}. Al final de cada día, su total y su hora punta.
+					Pasajeros por hora, {{ PROCESOS[tipo] }}, {{ monthLabel }}. Al final de cada día, su total y su hora punta.<template v-if="giras"> Las horas en que se presentan grupos de giras de estudio dicen cuántos vuelos.</template>
 				</caption>
 				<thead>
 					<tr class="text-muted">
@@ -169,6 +183,18 @@ onBeforeUnmount(() => removeEventListener('scroll', hideTip, { capture: true }))
 							]"
 						>
 							{{ integer.format(day.hours[hour]) }}
+							<!--
+								Student groups presenting in the hour: the plane on a badge over the cell's
+								top-right corner, raised over the gaps so it covers no digit (also in 32px
+								cells), and in the card's color so it reads on every class. How many flights:
+								in the tooltip, and for screen readers in the cell.
+							-->
+							<template v-if="girasAt(day.day, hour).length">
+								<span aria-hidden="true" :class="['absolute -top-1.5 -right-1 z-[1]', GIRAS_BADGE]">
+									<UIcon name="i-lucide-plane-takeoff" class="size-2.5" />
+								</span>
+								<span class="sr-only">, giras de estudio: {{ girasAt(day.day, hour).length === 1 ? '1 vuelo' : `${girasAt(day.day, hour).length} vuelos` }}</span>
+							</template>
 							<!-- hora punta: a line across the part of the hour its 60 minutes cover -->
 							<span
 								v-if="peakLine(day, hour)"
@@ -212,6 +238,14 @@ onBeforeUnmount(() => removeEventListener('scroll', hideTip, { capture: true }))
 		>
 			<p class="text-xs text-muted">{{ tip.title }}</p>
 			<p><b class="text-highlighted tabular-nums">{{ integer.format(tip.pax) }}</b> pasajeros</p>
+			<!-- the student groups presenting in the hour, with the strip's plane, as on PDI -->
+			<p v-if="tip.flights" class="mt-1 flex items-center gap-1.5 whitespace-nowrap">
+				<UIcon name="i-lucide-plane-takeoff" class="size-4 shrink-0 text-primary" />
+				<span>
+					Giras: <b class="text-highlighted tabular-nums">{{ integer.format(tip.flights) }}</b> {{ tip.flights === 1 ? 'vuelo' : 'vuelos' }}
+					<span class="text-muted">({{ integer.format(tip.students) }} {{ tip.students === 1 ? 'estudiante' : 'estudiantes' }})</span>
+				</span>
+			</p>
 		</div>
 	</div>
 </template>

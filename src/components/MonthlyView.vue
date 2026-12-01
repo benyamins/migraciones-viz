@@ -3,15 +3,23 @@ import { computed, ref, watch } from 'vue'
 import { pdiDayHref, setSelectedDay } from '../composables/selectedDay'
 import { readQuery, writeQuery } from '../composables/urlQuery'
 import { defaultDay, formatMonth, formatShortWeekday, formatWeekdayAndDay, groupByDay, nowInChile } from '../data/days'
+import { girasByHour, summarizeGiras } from '../data/giras'
+import type { GirasData } from '../data/load'
 import { monthHighlights, monthsOf, summarizeMonth } from '../data/monthly'
 import { windowLabel } from '../data/segments'
 import { isTipo, PROCESOS, type PaxRow, type Tipo } from '../data/types'
 import { TABS_UI } from '../lib/controls'
-import { HEAT_LABELS } from '../lib/heat'
+import { GIRAS_BADGE, HEAT_LABELS } from '../lib/heat'
+import GirasTabMark from './GirasTabMark.vue'
 import MonthPicker from './MonthPicker.vue'
 import PaxHeatmap from './PaxHeatmap.vue'
 
-const props = defineProps<{ rows: PaxRow[] }>()
+const props = defineProps<{
+	rows: PaxRow[]
+	/** The student groups' flights (undefined when giras.parquet couldn't be loaded). */
+	giras?: GirasData
+	girasError?: Error
+}>()
 
 const byDay = computed(() => groupByDay(props.rows))
 const allDays = computed(() => [...byDay.value.keys()].sort())
@@ -90,6 +98,19 @@ const tablePeakDay = computed(() => {
 /** 'desde hoy' or 'del mes', after each card's label */
 const period = computed(() => highlights.value?.fromToday ? 'desde hoy' : 'del mes')
 
+/*
+  The student groups (giras de estudio) leave the country, so they're on Emigración: a card
+  between the other two, counted like them (from today on the current month), and a plane on the
+  heatmap's hours in which groups present. A plane on the Emigración tab marks a month with groups.
+*/
+const departures = computed(() => tipo.value === 'salida')
+const girasRows = computed(() => props.giras?.rows ?? [])
+const monthGiras = computed(() => summarizeGiras(girasRows.value, month.value))
+/** Planes on the heatmap: groups with a time in the month (the note under it explains them) */
+const girasMarked = computed(() => departures.value && monthGiras.value.flights > monthGiras.value.pending)
+const cardGiras = computed(() => highlights.value?.fromToday ? summarizeGiras(girasRows.value, month.value, now.day) : monthGiras.value)
+const girasHours = computed(() => girasByHour(girasRows.value))
+
 /** A card's first day: 'Sábado 28', or 'Hoy' */
 function longDay(day: string) {
 	if (day === now.day) return 'Hoy'
@@ -105,6 +126,9 @@ const LINK = 'rounded-xs text-primary underline decoration-1 hover:decoration-2 
 const RANK = ['', 'mt-3 border-t border-default pt-2.5', 'mt-1']
 
 const integer = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 })
+const hours = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 })
+/** '12 vuelos', with a no-break space: a narrow card never parts the number from its word */
+const count = (value: number, one: string, many: string) => `${integer.format(value)}\u00a0${value === 1 ? one : many}`
 const monthLong = new Intl.DateTimeFormat('es-CL', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 /** 'YYYY-MM' → 'octubre de 2026' */
 const monthText = (value: string) => monthLong.format(Date.parse(`${value}-01T00:00:00Z`))
@@ -128,7 +152,11 @@ const tipoTabs = (Object.keys(PROCESOS) as Tipo[]).map(value => ({ label: PROCES
 			<div class="flex w-full flex-col gap-4 sm:w-auto sm:flex-row sm:flex-wrap sm:gap-6">
 				<fieldset>
 					<legend class="mb-1.5 text-sm font-medium text-toned">Proceso</legend>
-					<UTabs v-model="tipo" :items="tipoTabs" :content="false" :ui="TABS_UI" />
+					<UTabs v-model="tipo" :items="tipoTabs" :content="false" :ui="TABS_UI">
+						<template #trailing="{ item }">
+							<GirasTabMark v-if="item.value === 'salida' && monthGiras.flights" title="Giras de estudio en este mes" />
+						</template>
+					</UTabs>
 				</fieldset>
 				<MonthPicker v-if="month" v-model="month" :months="months" />
 			</div>
@@ -142,11 +170,14 @@ const tipoTabs = (Object.keys(PROCESOS) as Tipo[]).map(value => ({ label: PROCES
 				each is the card's value, and the table marks it in bold; the next two show whether it
 				stands out or is one of several peaks to plan for.
 				A description list (not headings): the table and notes below don't belong to them.
-				Side by side from md: the longest value ("Miércoles 23, 02:30–03:30") is 310px wide.
+				Each title is dark and semibold, at 16px, so the two read apart at a glance, while the
+				first result stays the largest. Side by side from md: the longest value ("Miércoles 23,
+				02:30–03:30") is 310px wide. On Emigración, the student groups' card sits between the
+				two from xl, where three fit at that width (373px each), and after them below xl.
 			-->
-			<dl class="grid max-w-3xl gap-3 md:grid-cols-2 md:gap-4">
+			<dl :class="['grid max-w-3xl gap-3 md:grid-cols-2 md:gap-4', { 'xl:max-w-6xl xl:grid-cols-3': departures }]">
 				<div class="rounded-lg border border-default p-4">
-					<dt class="text-sm font-medium text-toned">Días con más pasajeros {{ period }}</dt>
+					<dt class="text-base/6 font-semibold text-highlighted">Días con más pasajeros {{ period }}</dt>
 					<dd class="mt-1">
 						<ol role="list">
 							<li v-for="(summary, i) in highlights.days" :key="summary.day" :class="RANK[i]">
@@ -166,8 +197,48 @@ const tipoTabs = (Object.keys(PROCESOS) as Tipo[]).map(value => ({ label: PROCES
 						</ol>
 					</dd>
 				</div>
+				<!--
+					The student groups: their flights, the card's value, and students; then the day with
+					the most flights (a link, like the other dates) and those whose STD is pending.
+				-->
+				<div v-if="departures" class="rounded-lg border border-default p-4 md:order-last xl:order-none">
+					<dt class="flex items-center gap-1.5 text-base/6 font-semibold text-highlighted">
+						<UIcon name="i-lucide-plane-takeoff" class="size-4 shrink-0 text-primary" />
+						Giras de estudio {{ period }}
+					</dt>
+					<dd v-if="girasError" class="mt-1 text-toned">No se pudieron cargar.</dd>
+					<dd v-else-if="!cardGiras.flights" class="mt-1 text-toned">
+						{{ monthGiras.flights ? 'Ya no quedan en este mes.' : 'Ninguna en la planilla.' }}
+					</dd>
+					<dd v-else class="mt-1">
+						<p class="text-2xl/8 font-semibold text-highlighted">{{ count(cardGiras.flights, 'vuelo', 'vuelos') }}</p>
+						<p class="text-toned">
+							<span class="font-semibold text-highlighted">{{ integer.format(cardGiras.students) }}</span>
+							{{ cardGiras.students === 1 ? 'estudiante' : 'estudiantes' }}, en
+							<span class="font-semibold text-highlighted">{{ integer.format(cardGiras.days) }}</span>
+							{{ cardGiras.days === 1 ? 'día' : 'días' }}
+						</p>
+						<ul role="list" class="mt-3 border-t border-default pt-2.5 text-sm">
+							<li v-if="cardGiras.busiest" class="flex justify-between gap-4">
+								<span class="text-toned">
+									Más en un día:
+									<a :href="pdiDayHref(cardGiras.busiest.day, 'salida')" :class="[LINK, 'underline-offset-2']">{{ shortDay(cardGiras.busiest.day) }}</a>
+								</span>
+								<span class="text-highlighted tabular-nums">
+									{{ integer.format(cardGiras.busiest.flights) }}<span class="sr-only"> {{ cardGiras.busiest.flights === 1 ? 'vuelo' : 'vuelos' }}</span>
+								</span>
+							</li>
+							<li class="mt-1 flex justify-between gap-4">
+								<span class="text-toned">Hora por confirmar</span>
+								<span class="text-highlighted tabular-nums">
+									{{ integer.format(cardGiras.pending) }}<span class="sr-only"> {{ cardGiras.pending === 1 ? 'vuelo' : 'vuelos' }}</span>
+								</span>
+							</li>
+						</ul>
+					</dd>
+				</div>
 				<div class="rounded-lg border border-default p-4">
-					<dt class="text-sm font-medium text-toned">Horas con más pasajeros {{ period }}</dt>
+					<dt class="text-base/6 font-semibold text-highlighted">Horas con más pasajeros {{ period }}</dt>
 					<dd v-if="highlights.peaks.length" class="mt-1">
 						<ol role="list">
 							<li v-for="(peak, i) in highlights.peaks" :key="peak.day" :class="RANK[i]">
@@ -208,6 +279,7 @@ const tipoTabs = (Object.keys(PROCESOS) as Tipo[]).map(value => ({ label: PROCES
 				:month-label="formatMonth(month)"
 				:busiest-day="highlights.days[0]?.day"
 				:peak-day="tablePeakDay"
+				:giras="girasMarked ? girasHours : undefined"
 				class="mt-5"
 			/>
 
@@ -225,6 +297,14 @@ const tipoTabs = (Object.keys(PROCESOS) as Tipo[]).map(value => ({ label: PROCES
 			<p class="mt-1 flex items-start gap-2 text-sm text-toned">
 				<span aria-hidden="true" class="mt-2 h-[3px] w-6 shrink-0 bg-(--ui-text-highlighted)" />
 				<span><span class="font-medium">Hora punta:</span> los 60 minutos seguidos con más pasajeros del día.</span>
+			</p>
+			<p v-if="girasMarked" class="mt-1 flex items-start gap-2 text-sm text-toned">
+				<span aria-hidden="true" class="mt-[3px] flex w-6 shrink-0 justify-center">
+					<span :class="GIRAS_BADGE"><UIcon name="i-lucide-plane-takeoff" class="size-2.5" /></span>
+				</span>
+				<span>
+					<span class="font-medium">Giras de estudio:</span> horas en que se presentan grupos<template v-if="giras?.presentacionHorasAntes">, {{ hours.format(giras.presentacionHorasAntes) }} h antes de su vuelo</template>. Con el puntero encima, cuántos vuelos.
+				</span>
 			</p>
 			<p class="mt-1 text-sm text-muted">Cada fecha lleva a ese día en PDI.</p>
 		</div>

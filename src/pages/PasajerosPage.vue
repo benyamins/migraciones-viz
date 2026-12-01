@@ -4,10 +4,14 @@ import LoadError from '../components/LoadError.vue'
 import MonthlyView from '../components/MonthlyView.vue'
 import MonthlyViewSkeleton from '../components/MonthlyViewSkeleton.vue'
 import { pageHref } from '../composables/selectedDay'
+import { useGirasData } from '../composables/useGirasData'
 import { usePaxData } from '../composables/usePaxData'
 import { PAGES } from '../site'
 
 const { rows, updatedAt, loading, error } = usePaxData()
+// The student groups load alongside (2-3 KB), as on PDI. The page waits for both, so the cards
+// don't move when their card arrives; without them, it shows the passengers and says so.
+const { giras, loading: girasLoading, error: girasError } = useGirasData()
 
 // The other pages, explained for first-time visitors. The links carry the selected day, as the header's do.
 const others = [
@@ -18,10 +22,10 @@ const others = [
 </script>
 
 <template>
-	<AppLayout page="pasajeros" :loading="loading" :updated-at="updatedAt">
-		<MonthlyViewSkeleton v-if="loading" />
+	<AppLayout page="pasajeros" :loading="loading || girasLoading" :updated-at="updatedAt">
+		<MonthlyViewSkeleton v-if="loading || girasLoading" :giras="giras" />
 		<LoadError v-else-if="error" :error="error" />
-		<MonthlyView v-else :rows="rows" />
+		<MonthlyView v-else :rows="rows" :giras="giras" :giras-error="girasError" />
 
 		<!-- A USWDS card group: two columns on tablets, three from desktop up -->
 		<ul class="mt-4 grid gap-4 sm:mt-6 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">

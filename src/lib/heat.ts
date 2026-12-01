@@ -20,3 +20,10 @@ export const HEAT_LABELS = Array.from({ length: HEAT_CLASSES }, (_, i) => {
 	const min = i * HEAT_STEP
 	return i < HEAT_CLASSES - 1 ? `${integer.format(min)}–${integer.format(min + HEAT_STEP - 1)}` : `${integer.format(min)} o más`
 })
+
+/**
+ * The badge that marks, on Emigración, the hours in which student groups present: the giras' plane
+ * (14px circle, 10px plane) in the card's color with a hairline, so it stands clear of every class.
+ * The heatmap puts it over a cell's corner; the note under it shows the same.
+ */
+export const GIRAS_BADGE = 'flex size-3.5 items-center justify-center rounded-full bg-default text-primary shadow-[0_0_0_1px_var(--ui-border-accented)]'

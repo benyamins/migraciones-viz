@@ -84,10 +84,15 @@ const sections = computed(() => [
 
 		<div class="min-h-0 overflow-y-auto overscroll-contain px-4">
 			<section v-for="section in sections" :key="section.key">
-				<!-- The flights without a time stand out a little: their heading is as dark as the flights -->
+				<!--
+					The flights without a time get a section heading, not a field label: in sentence
+					case, 16px, with more room above it than before its first flight, and on a pale
+					gray band across the popover (USWDS base-lightest and ink), so it doesn't read as
+					one more flight, whose codes are as large and bold
+				-->
 				<h3
 					v-if="section.heading"
-					class="border-t border-default pt-3 text-xs font-semibold tracking-wide text-highlighted uppercase"
+					class="-mx-4 mt-3 bg-elevated px-4 py-2 text-base/6 font-semibold text-highlighted"
 				>
 					{{ section.heading }}
 				</h3>
