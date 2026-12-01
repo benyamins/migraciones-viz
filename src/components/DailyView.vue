@@ -45,9 +45,11 @@ const dayRows = computed(() =>
 	(byDay.value.get(day.value) ?? []).filter(row => row.tipo === tipo.value),
 )
 
-/** The day's student groups, on Emigración only: they are departures. */
-const dayGiras = computed<GirasForDay | undefined>(() => {
-	if (tipo.value !== 'salida') return undefined
+/**
+ * The day's student groups. They are departures: Emigración shows them over its chart, and
+ * Inmigración, which PDI opens on, says how many there are and links to Emigración.
+ */
+const dayGiras = computed<GirasForDay>(() => {
 	return {
 		...girasOfDay(props.giras?.rows ?? [], day.value),
 		updatedAt: props.giras?.updatedAt,
@@ -100,6 +102,8 @@ const viewTabs = [
 				:day="day"
 				:proceso="PROCESOS[tipo]"
 				:giras="dayGiras"
+				:arrivals="tipo === 'llegada'"
+				@show-departures="tipo = 'salida'"
 			/>
 			<!--
 				contain-size: this column doesn't add its own height to the grid row, so the row is
@@ -111,12 +115,13 @@ const viewTabs = [
 					where the chart and its strip are hidden. Without the blocks: no x axis here.
 				-->
 				<GirasStrip
-					v-if="dayGiras"
 					class="mb-6 border-b border-default pb-5 lg:hidden"
 					:day="day"
 					:giras="dayGiras"
 					:hours-per-block="1"
 					summary-only
+					:arrivals="tipo === 'llegada'"
+					@show-departures="tipo = 'salida'"
 				/>
 				<HourlyTable :rows="dayRows" class="lg:h-full" />
 			</div>

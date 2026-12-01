@@ -14,7 +14,7 @@ const { giras, loading: girasLoading, error: girasError } = useGirasData()
 
 <template>
 	<AppLayout page="pdi" :loading="loading || girasLoading" :updated-at="updatedAt">
-		<DailyViewSkeleton v-if="loading || girasLoading" />
+		<DailyViewSkeleton v-if="loading || girasLoading" :giras="giras" />
 		<LoadError v-else-if="error" :error="error" />
 		<DailyView v-else :rows="rows" :giras="giras" :giras-error="girasError" />
 	</AppLayout>

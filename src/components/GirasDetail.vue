@@ -37,7 +37,8 @@ const all = computed(() => [...props.timed, ...(props.pending ?? [])])
 const summary = computed(() => {
 	const flights = all.value.length
 	const students = studentsOf(all.value)
-	return `${integer.format(flights)} ${flights === 1 ? 'vuelo' : 'vuelos'} · ${integer.format(students)} ${students === 1 ? 'estudiante' : 'estudiantes'}`
+	// no-break spaces: a narrow line never parts a number from its word
+	return `${integer.format(flights)}\u00a0${flights === 1 ? 'vuelo' : 'vuelos'} · ${integer.format(students)}\u00a0${students === 1 ? 'estudiante' : 'estudiantes'}`
 })
 
 /** The STD, with its day when the flight leaves the day after its group presents (an STD before 03:00). */

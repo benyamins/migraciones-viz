@@ -1,10 +1,21 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { readQuery } from '../composables/urlQuery'
+import { todayInChile } from '../data/days'
+import { girasOfDay } from '../data/giras'
+import type { GirasData } from '../data/load'
 import ChartSkeleton from './ChartSkeleton.vue'
 
-// Departures (from a link with ?proceso=salida) show the student groups over the chart. Before
-// the data, whether the day has any is unknown: the placeholder holds the place of a day without
-const giras = readQuery('proceso') === 'salida' ? { timed: [], pending: [] } : undefined
+const props = defineProps<{
+	/** The student groups, once loaded: their file (2-3 KB) usually arrives well before the passengers. */
+	giras?: GirasData
+}>()
+
+// The day and process DailyView will most likely show (see usePageDay), so the placeholder holds
+// the place of the student groups' strip, or of their line on Inmigración. Until the groups
+// load, it holds that of a day without them.
+const arrivals = readQuery('proceso') !== 'salida'
+const giras = computed(() => girasOfDay(props.giras?.rows ?? [], readQuery('fecha') ?? todayInChile()))
 </script>
 
 <template>
@@ -38,7 +49,7 @@ const giras = readQuery('proceso') === 'salida' ? { timed: [], pending: [] } : u
 			</div>
 
 			<div class="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-0">
-				<ChartSkeleton class="lg:pr-6" :giras="giras" />
+				<ChartSkeleton class="lg:pr-6" :giras="giras" :arrivals="arrivals" />
 				<div class="hidden overflow-hidden lg:block lg:border-l lg:border-default lg:pl-6 lg:contain-size">
 					<USkeleton class="h-5 w-36" />
 					<USkeleton class="h-4 w-72" />

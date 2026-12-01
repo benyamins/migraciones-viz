@@ -11,7 +11,7 @@ Published on GitHub Pages at https://jac-mtt.github.io/dashboard-capacidad-amb/ 
 | Page | URL | Shows |
 |---|---|---|
 | Pasajeros | `/` | Passengers per hour for one month: cards with the three busiest days and the three busiest 60 minutes, and a day × hour heatmap with each day's total and hora punta (its busiest 60 minutes). On the current month the cards count from today, without today's 60 minutes that have begun; on other months, the whole month |
-| PDI | `/pdi` | Projected booths (NPU/PDI) and proposed capacity every 10 minutes, with the passengers. On Emigración, the student groups' flights (giras de estudio) above the chart |
+| PDI | `/pdi` | Projected booths (NPU/PDI) and proposed capacity every 10 minutes, with the passengers. On Emigración, the student groups' flights (giras de estudio) above the chart; on Inmigración, a line that links to them |
 | Aduanas y SAG | `/aduanas-sag` | Open SC and K9 channels and pórticos every 10 minutes, with the arriving passengers |
 | AVSEC | `/avsec` | AVSEC machines every 10 minutes, with the departing passengers |
 
@@ -239,6 +239,9 @@ STDs are pending and how many domestic flights it left out.
   tooltip: USWDS keeps those for short text that isn't needed, and phones have no hover.
 - Above it, the day's flights and students, or "Ninguna en la planilla para este día". In the
   table view on phones and tablets, the same line and "Ver lista", without the blocks.
+- On Inmigración, which PDI opens on, a day with groups shows that line and "Ver en Emigración",
+  which switches the process: the groups don't go through immigration, but without it they'd go
+  unseen. A day without groups shows nothing there.
 
 `src/data/aviation.ts` has the airlines' and airports' IATA codes and names. Its airlines are
 those jac-etl knows; an airline or destination missing there shows its ICAO code alone.

@@ -18,8 +18,18 @@ const props = defineProps<{
 	day: string
 	/** Process name, used in the description for screen readers. */
 	proceso: string
-	/** The day's student groups, shown above the chart: on Emigración only (see DailyView). */
+	/**
+	 * The day's student groups, above the chart: their strip on Emigración, and on Inmigración a
+	 * line with their count and a button to Emigración (see GirasStrip).
+	 */
 	giras?: GirasForDay
+	/** True on Inmigración. */
+	arrivals?: boolean
+}>()
+
+const emit = defineEmits<{
+	/** The student groups' "Ver en Emigración" (see GirasStrip). */
+	showDepartures: []
 }>()
 
 interface SeriesDef {
@@ -211,6 +221,8 @@ const option = computed<EChartsOption>(() => {
 			:giras="giras"
 			:hours-per-block="hoursPerBlock"
 			:axis="axis"
+			:arrivals="arrivals"
+			@show-departures="emit('showDepartures')"
 		/>
 		<EChart :option="option" class="mt-3 h-80 sm:h-96" @drawn="onDrawn" />
 	</figure>
