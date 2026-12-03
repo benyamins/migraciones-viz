@@ -12,7 +12,7 @@ Pudahuel. The official site is https://jac-mtt.github.io/dashboard-capacidad-amb
 | Pasajeros | `/` | Passengers per hour for a month: the busiest days and hours, and a day × hour heatmap |
 | PDI | `/pdi` | Projected booths (NPU/PDI) and proposed capacity every 10 minutes, with the passengers |
 | Aduanas y SAG | `/aduanas-sag` | Open SC and K9 channels and pórticos every 10 minutes, with arriving passengers |
-| AVSEC | `/avsec` | AVSEC machines every 10 minutes and a flattened model by hour, with departing passengers |
+| AVSEC | `/avsec` | AVSEC machines every 10 minutes and a flattened model in 2-hour blocks, with departing passengers |
 
 Each page is its own HTML file (`index.html`, `pdi.html`...), with its name and link in
 `src/site.ts`. The filters live in the URL, so a link opens a given view, such as
@@ -71,10 +71,10 @@ Parquet as it is, so changing the rules needs the source too.
 
 ```json
 "avsec": [
-  {"pax_min": 0, "pax_max": 100, "maquinas": 2},
-  {"pax_min": 101, "pax_max": 170, "maquinas": 4},
-  {"pax_min": 171, "pax_max": 210, "maquinas": 5},
-  {"pax_min": 211, "pax_max": null, "maquinas": 6}
+  {"pax_min": 0, "pax_max": 50, "maquinas": 2},
+  {"pax_min": 51, "pax_max": 120, "maquinas": 4},
+  {"pax_min": 121, "pax_max": 160, "maquinas": 5},
+  {"pax_min": 161, "pax_max": null, "maquinas": 6}
 ]
 ```
 
@@ -83,11 +83,8 @@ and the last has `"pax_max": null`. If a list breaks these, preparing stops and 
 the range. Each clock hour gets the channels and pórticos of the busiest 60 minutes of arrivals
 that overlap it by at least 30 minutes.
 
-The AVSEC page gives each 10-minute segment the machines of its passengers' range, and proposes a
-flattened model, as PDI's (`src/data/avsec.ts`): each hour gets the machines for the P75 of its
-10-minute passengers, and more machines than the first range's open for 2 hours at least (a
-shorter block stays at the first range's). They then change on the hour only, in about 3 blocks
-a day instead of 16.
+The AVSEC page gives each 10-minute segment the machines of its passengers' range, and a flattened
+model in 2-hour blocks (`src/data/avsec.ts`).
 
 ### Student groups
 

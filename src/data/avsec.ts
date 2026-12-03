@@ -12,16 +12,15 @@ import type { AvsecRule, PaxRow } from './types'
   proposes a flattened model (Modelo aplanado), as PDI's for the booths, in two steps:
   1. Each hour gets the machines for the P75 of its segments' passengers, as PDI's model starts
      from the P75 of the hour's booths. A single busy 10 minutes doesn't raise the hour.
-  2. More machines than the first range's (the base) open for MIN_BLOCK_HOURS at least: a shorter
-     block stays at the base. A lone busy hour doesn't open machines and close them again.
-  The machines then change on the hour only. On the 180 days of 2026 in the data, the blocks above
-  the base went from about 16 a day to 3, and from 22 to 5 at most (5 on 3 days).
+  2. The hours go in blocks of BLOCK_HOURS from midnight (00–02, 02–04…), and each block gets the
+     machines of its busiest hour. The machines then hold for a whole block, and no hour gets
+     fewer than its own.
 */
 
 /** The percentile of each hour's 10-minute passengers the model covers: P75, as PDI's model. */
 const PERCENTILE = 0.75
-/** The fewest hours that more machines than the base open for in the model. */
-const MIN_BLOCK_HOURS = 2
+/** The hours in each of the model's blocks, from midnight: its machines change only between them. */
+const BLOCK_HOURS = 2
 
 /**
  * Machines for a segment's passengers (one decimal), rounded to a whole number as the chart
@@ -58,18 +57,17 @@ export function flattenedMachines(rows: PaxRow[], rules: AvsecRule[]): Map<strin
 		else paxByHour.set(hourOf(row), [row.pax])
 	}
 	// 1. Each hour, the machines for the P75 of its passengers
-	const machines = [...paxByHour.values()].map(pax => machinesFor(percentile(pax, PERCENTILE), rules))
-	// 2. A block above the base shorter than MIN_BLOCK_HOURS drops to the base
-	const base = machinesFor(0, rules)
-	const above = (count: number | null) => base !== null && count !== null && count > base
-	for (let start = 0; start < machines.length; start++) {
-		if (!above(machines[start])) continue
-		let end = start
-		while (end < machines.length && above(machines[end])) end++
-		if (end - start < MIN_BLOCK_HOURS) machines.fill(base, start, end)
-		start = end
-	}
-	return new Map([...paxByHour.keys()].map((hour, i) => [hour, machines[i]]))
+	const hours = [...paxByHour].map(([hour, pax]) => ({
+		hour,
+		block: Math.floor(Number(hour.slice(0, 2)) / BLOCK_HOURS),
+		machines: machinesFor(percentile(pax, PERCENTILE), rules),
+	}))
+	// 2. Each block, the machines of its busiest hour
+	const busiest = (block: number) => hours
+		.filter(other => other.block === block)
+		.map(other => other.machines)
+		.reduce((most, count) => most === null || count === null ? null : Math.max(most, count))
+	return new Map(hours.map(({ hour, block }) => [hour, busiest(block)]))
 }
 
 export interface AvsecHour {

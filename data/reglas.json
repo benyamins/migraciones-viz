@@ -10,9 +10,9 @@
     {"pax_min": 1201, "pax_max": null, "porticos": 3}
   ],
   "avsec": [
-    {"pax_min": 0, "pax_max": 100, "maquinas": 2},
-    {"pax_min": 101, "pax_max": 170, "maquinas": 4},
-    {"pax_min": 171, "pax_max": 210, "maquinas": 5},
-    {"pax_min": 211, "pax_max": null, "maquinas": 6}
+    {"pax_min": 0, "pax_max": 50, "maquinas": 2},
+    {"pax_min": 51, "pax_max": 120, "maquinas": 4},
+    {"pax_min": 121, "pax_max": 160, "maquinas": 5},
+    {"pax_min": 161, "pax_max": null, "maquinas": 6}
   ]
 }
