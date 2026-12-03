@@ -93,13 +93,12 @@ the airlines and destinations as ICAO codes. `prepare-giras.sql`:
 
 - leaves out the flights to Chilean airports (ICAO `SC…`), whose groups don't go through PDI;
 - adds `dt_presentacion`, the STD minus `presentacion_horas_antes_std` hours
-  (`data/reglas-giras.json`, apart from `reglas.json` so it never rewrites `pax.parquet`);
+  (`data/reglas-giras.json`);
 - adds the IATA codes and names from the dimensions workbook (`dim_aerolinea` and
   `dim_aeropuerto`, by `oaci`: each code's current row, or its latest), read on every run;
-- leaves out `agencia`, as whether the agencies can be public isn't settled;
-- keeps jac-etl's `actualizado` ("Giras actualizadas"), so the same groups give the same file.
+- leaves out `agencia`;
+- keeps jac-etl's `actualizado` ("Giras actualizadas").
 
-The site places each flight at its presentation hour, not its STD, as the chart's passengers are
-those presenting at the control. PDI shows the groups on Emigración, above the chart and in the
-hourly table; Pasajeros, in a card and on the heatmap. A plane on the Emigración tab marks a day
-(on Pasajeros, a month) with groups.
+The site places each flight at its presentation hour. PDI shows the groups on Emigración, above
+the chart and in the hourly table; Pasajeros, in a card and on the heatmap. A plane on the
+Emigración tab marks a day (on Pasajeros, a month) with groups.
