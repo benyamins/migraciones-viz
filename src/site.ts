@@ -66,7 +66,7 @@ export const PAGES = {
 		href: './avsec',
 		label: 'AVSEC',
 		title: 'Máquinas AVSEC',
-		description: 'Máquinas del control de seguridad según los pasajeros que salen, en intervalos de 10 minutos.',
+		description: 'Máquinas del control de seguridad según los pasajeros que salen, en intervalos de 10 minutos y propuestas por hora.',
 	},
 } as const satisfies Record<string, Page>
 

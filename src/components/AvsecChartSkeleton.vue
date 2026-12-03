@@ -6,6 +6,6 @@ defineOptions({ inheritAttrs: false })
 </script>
 
 <template>
-	<!-- AvsecChart's legend: Pasajeros (eje derecho), Máquinas -->
-	<ChartSkeleton :legend="['w-48', 'w-22']" :class="$attrs.class" />
+	<!-- AvsecChart's legend: Pasajeros (eje derecho), Por intervalo, Modelo aplanado -->
+	<ChartSkeleton :legend="['w-48', 'w-28', 'w-36']" :class="$attrs.class" />
 </template>

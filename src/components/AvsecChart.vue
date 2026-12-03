@@ -2,7 +2,7 @@
 import { useDark } from '@vueuse/core'
 import type { LineSeriesOption, YAXisComponentOption } from 'echarts'
 import { computed, ref } from 'vue'
-import { machinesFor } from '../data/avsec'
+import { flattenedMachines, hourOf, machinesFor } from '../data/avsec'
 import { formatLongDate, formatTime, wallClockToMs } from '../data/days'
 import type { AvsecRule, PaxRow } from '../data/types'
 import { CHART_THEME, type ColorMode } from '../lib/chartTheme'
@@ -15,16 +15,17 @@ const props = defineProps<{
 	rows: PaxRow[]
 	/** 'YYYY-MM-DD' */
 	day: string
-	/** The avsec rules from the data file: each segment's machines, and the top of the left axis. */
+	/** The avsec rules from the data file: the machines, and the top of the left axis. */
 	rules: AvsecRule[]
 }>()
 
-// Drawn like PDI's chart: the passengers as a teal area on the right axis, behind the machines'
-// step line, in the blue of PDI's Modelo aplanado (blue means capacity on every page). 2px, not
-// 3px as there: the machines change about 40 times a day, and a thicker line turns to blocks.
-// Checked with the dataviz palette script: the two are far apart for every color vision
-// (ΔE 10.9 or more) and keep 3:1 on the card, in both modes.
-const MACHINES: Record<ColorMode, string> = { light: '#003b8d', dark: '#83b6ff' }
+// Drawn like PDI's chart, in its colors and widths: the passengers as a teal area on the right
+// axis, behind the machines of each interval (as PDI's NPU/PDI) and the flattened model (as its
+// Modelo aplanado: blue means capacity on every page), both as step lines.
+const SERIES = [
+	{ id: 'maquinas', name: 'Por intervalo', color: { light: '#6b7c9c', dark: '#8596b6' }, width: 1.5 },
+	{ id: 'aplanado', name: 'Modelo aplanado', color: { light: '#003b8d', dark: '#83b6ff' }, width: 3 },
+] as const
 // `text` is darker than `line` so the axis labels keep 4.5:1 contrast
 const PAX = {
 	text: { light: '#007a77', dark: '#5eead4' },
@@ -80,17 +81,22 @@ const option = computed<EChartsOption>(() => {
 		splitLine: { lineStyle: { color: theme.grid } },
 	}]
 
-	const series: LineSeriesOption[] = [{
-		id: 'maquinas',
-		name: 'Máquinas',
+	const flattened = flattenedMachines(props.rows, props.rules)
+	const values = {
+		maquinas: (row: PaxRow) => machinesFor(row.pax, props.rules),
+		aplanado: (row: PaxRow) => flattened.get(hourOf(row)) ?? null,
+	}
+	const series: LineSeriesOption[] = SERIES.map(s => ({
+		id: s.id,
+		name: s.name,
 		type: 'line',
 		// each segment's machines hold until the next segment
 		step: 'end',
 		showSymbol: false,
-		color: MACHINES[mode.value],
-		lineStyle: { width: 2 },
-		data: props.rows.map(row => [wallClockToMs(row.dt_segmento), machinesFor(row.pax, props.rules)]),
-	}]
+		color: s.color[mode.value],
+		lineStyle: { width: s.width },
+		data: props.rows.map(row => [wallClockToMs(row.dt_segmento), values[s.id](row)]),
+	}))
 
 	if (showPax.value) {
 		yAxis.push({
@@ -106,7 +112,7 @@ const option = computed<EChartsOption>(() => {
 			axisLabel: { color: PAX.text[mode.value], formatter: (value: number) => integer.format(value) },
 			splitLine: { show: false },
 		})
-		// first in the list: drawn behind the line and listed first in the tooltip
+		// first in the list: drawn behind the lines and listed first in the tooltip
 		series.unshift({
 			id: 'pax',
 			name: 'Pasajeros',
@@ -127,7 +133,7 @@ const option = computed<EChartsOption>(() => {
 		aria: {
 			enabled: true,
 			label: {
-				description: `Máquinas AVSEC por intervalo de 10 minutos, salidas, ${formatLongDate(props.day)}.${showPax.value ? ' Con los pasajeros por intervalo en el eje derecho.' : ''}`,
+				description: `Máquinas AVSEC por intervalo de 10 minutos y del modelo aplanado, salidas, ${formatLongDate(props.day)}.${showPax.value ? ' Con los pasajeros por intervalo en el eje derecho.' : ''}`,
 			},
 		},
 		textStyle: { fontFamily: FONT },
@@ -153,9 +159,9 @@ const option = computed<EChartsOption>(() => {
 					/>
 					Pasajeros (eje derecho)
 				</li>
-				<li class="flex items-center gap-2">
-					<span class="w-6" :style="{ borderTop: `2px solid ${MACHINES[mode]}` }" />
-					Máquinas
+				<li v-for="s in SERIES" :key="s.id" class="flex items-center gap-2">
+					<span class="w-6" :style="{ borderTop: `${Math.max(s.width, 2)}px solid ${s.color[mode]}` }" />
+					{{ s.name }}
 				</li>
 			</ul>
 			<USwitch v-model="showPax" label="Mostrar pasajeros" size="lg" />
