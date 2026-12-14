@@ -3,11 +3,14 @@ import { computed, defineAsyncComponent, ref } from 'vue'
 import { usePageDay } from '../composables/selectedDay'
 import { summarizeAvsecByHour } from '../data/avsec'
 import { formatLongDate, groupByDay } from '../data/days'
+import { girasOfDay, type GirasForDay } from '../data/giras'
+import type { GirasData } from '../data/load'
 import type { AvsecRule, PaxRow } from '../data/types'
 import { TABS_UI } from '../lib/controls'
 import AvsecChartSkeleton from './AvsecChartSkeleton.vue'
 import AvsecHourlyTable from './AvsecHourlyTable.vue'
 import DayPicker from './DayPicker.vue'
+import GirasStrip from './GirasStrip.vue'
 
 // Loaded on demand, like the other charts: ECharts goes into its own chunk (shared by all charts)
 const AvsecChart = defineAsyncComponent({
@@ -19,6 +22,9 @@ const props = defineProps<{
 	rows: PaxRow[]
 	/** The avsec rules from the data file (see src/data/avsec.ts). */
 	rules: AvsecRule[]
+	/** The student groups' flights (undefined when giras.parquet couldn't be loaded). */
+	giras?: GirasData
+	girasError?: Error
 }>()
 
 const byDay = computed(() => groupByDay(props.rows))
@@ -32,6 +38,16 @@ const view = ref<'chart' | 'table'>('chart')
 // AVSEC screens departing passengers only
 const dayRows = computed(() => (byDay.value.get(day.value) ?? []).filter(row => row.tipo === 'salida'))
 const hours = computed(() => summarizeAvsecByHour(dayRows.value, props.rules))
+
+/** The day's student groups, departing passengers: over the chart and in the table, as on PDI's Emigración. */
+const dayGiras = computed<GirasForDay>(() => {
+	return {
+		...girasOfDay(props.giras?.rows ?? [], day.value),
+		updatedAt: props.giras?.updatedAt,
+		horasAntes: props.giras?.presentacionHorasAntes,
+		error: props.girasError,
+	}
+})
 
 const viewTabs = [
 	{ label: 'Gráfico', value: 'chart', icon: 'i-lucide-chart-line' },
@@ -65,10 +81,22 @@ const viewTabs = [
 				:rows="dayRows"
 				:day="day"
 				:rules="rules"
+				:giras="dayGiras"
 			/>
 			<!-- contain-size: the table scrolls inside the chart's height (see DailyView) -->
 			<div :class="['lg:border-l lg:border-default lg:pl-6 lg:contain-size', { 'max-lg:hidden': view !== 'table' }]">
-				<AvsecHourlyTable :hours="hours" class="lg:h-full" />
+				<!--
+					The student groups' summary and list for the table view on phones and tablets,
+					where the chart and its strip are hidden, as on PDI (see DailyView).
+				-->
+				<GirasStrip
+					class="mb-6 border-b border-default pb-5 lg:hidden"
+					:day="day"
+					:giras="dayGiras"
+					:hours-per-block="1"
+					summary-only
+				/>
+				<AvsecHourlyTable :hours="hours" :day="day" :giras="dayGiras" class="lg:h-full" />
 			</div>
 		</div>
 		<p v-else class="p-4 text-sm text-muted sm:p-6">No hay datos para mostrar.</p>

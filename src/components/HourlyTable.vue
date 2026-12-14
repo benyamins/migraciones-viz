@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { blocksOf, hourRange, studentsOf, type GirasForDay } from '../data/giras'
+import { blocksOf, type GirasForDay } from '../data/giras'
 import { summarizeByHour } from '../data/hourly'
 import type { GiraRow, PaxRow } from '../data/types'
-import GirasPopover from './GirasPopover.vue'
+import GirasHourCell from './GirasHourCell.vue'
 
 const props = defineProps<{
 	/** Rows of a single day and tipo, in time order. */
@@ -31,13 +31,6 @@ function flightsAt(hour: string): GiraRow[] {
 }
 
 const integer = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 })
-
-/** The button's name for screen readers: its number first (WCAG: the visible text starts the name). */
-function girasName(hour: string, flights: GiraRow[]) {
-	const students = studentsOf(flights)
-	const start = Number(hour.slice(0, 2))
-	return `${integer.format(flights.length)} ${flights.length === 1 ? 'vuelo' : 'vuelos'}, ${integer.format(students)} ${students === 1 ? 'estudiante' : 'estudiantes'}, presentación de ${hourRange(start, start + 1).replace('–', ' a ')}`
-}
 </script>
 
 <template>
@@ -78,29 +71,14 @@ function girasName(hour: string, flights: GiraRow[]) {
 				<tbody>
 					<tr v-for="row in hours" :key="row.hour" class="border-b border-default last:border-0 even:bg-muted/60">
 						<th scope="row" class="py-1.5 pr-2 text-left font-normal text-muted">{{ row.hour }}</th>
-						<!--
-							The hour's student groups: a button like the strip's blocks, that opens the same
-							list. 24px tall, so the row keeps its 32px; the whole cell takes the tap (after:).
-						-->
-						<td v-if="girasByHour" class="relative px-2 py-1">
-							<GirasPopover
-								v-if="flightsAt(row.hour).length"
-								kicker="Presentación"
-								:title="hourRange(Number(row.hour.slice(0, 2)), Number(row.hour.slice(0, 2)) + 1)"
-								:day="day"
-								:timed="flightsAt(row.hour)"
-								:horas-antes="giras?.horasAntes"
-								:updated-at="giras?.updatedAt"
-							>
-								<button
-									type="button"
-									:aria-label="girasName(row.hour, flightsAt(row.hour))"
-									class="flex h-6 items-center gap-0.5 rounded-xs bg-default px-1.5 text-sm/4 font-semibold text-primary ring-1 ring-primary/50 ring-inset after:absolute after:inset-0 hover:bg-primary/10 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary data-[state=open]:bg-primary data-[state=open]:text-inverted data-[state=open]:ring-primary"
-								>
-									<UIcon name="i-lucide-plane-takeoff" class="size-3.5 shrink-0" />{{ flightsAt(row.hour).length }}
-								</button>
-							</GirasPopover>
-						</td>
+						<!-- The hour's student groups: a button that opens their list -->
+						<GirasHourCell
+							v-if="girasByHour"
+							:day="day"
+							:hour="row.hour"
+							:flights="flightsAt(row.hour)"
+							:giras="giras"
+						/>
 						<td class="px-2 py-1.5 text-right">{{ integer.format(row.pax) }}</td>
 						<td class="px-2 py-1.5 text-right">{{ row.pdi_npu }}</td>
 						<td class="py-1.5 pl-2 text-right font-semibold text-highlighted">{{ row.cap_aplanada }}</td>

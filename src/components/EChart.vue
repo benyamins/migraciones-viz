@@ -7,7 +7,8 @@ const props = defineProps<{ option: EChartsOption }>()
 const emit = defineEmits<{
 	/**
 	 * After every draw: the first one, a new option and a resize. For what the page lays out
-	 * against the chart's grid, such as the student groups above PDI's chart (see CapacityChart).
+	 * against the chart's grid, such as the student groups above the PDI and AVSEC charts (see
+	 * useGirasStrip).
 	 */
 	drawn: [chart: echarts.EChartsType]
 }>()

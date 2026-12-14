@@ -3,8 +3,9 @@ import type { GiraRow } from './types'
 /*
   The student groups (giras de estudio) on PDI's departures chart go by the hour they present at
   the airport, not by their STD: the chart's passengers are the ones presenting at the control,
-  and a group that leaves at 15:30 has passed emigración by then. A group presenting at 22:30 for
-  a flight at 01:30 belongs to the day before the flight.
+  and a group that leaves at 15:30 has passed emigración by then. AVSEC's chart has the same
+  departing passengers, so the groups go there the same way. A group presenting at 22:30 for a
+  flight at 01:30 belongs to the day before the flight.
 */
 
 /** The student groups of one day. */
@@ -15,7 +16,7 @@ export interface GirasDay {
 	pending: GiraRow[]
 }
 
-/** What the PDI chart needs for its strip of student groups: the day's flights and the file's facts. */
+/** What a departures chart (PDI, AVSEC) needs for its strip of student groups: the day's flights and the file's facts. */
 export interface GirasForDay extends GirasDay {
 	/** When jac-etl last changed the flights (see GirasData). */
 	updatedAt?: Date

@@ -9,8 +9,8 @@ withDefaults(defineProps<{
 	/** Width of each legend item, in the chart's legend order. Default: CapacityChart's three. */
 	legend?: string[]
 	/**
-	 * CapacityChart's student groups, on PDI's departures: the placeholder then holds the place of
-	 * their strip (GirasStrip), with its button and blocks when the day has flights.
+	 * The chart's student groups, on PDI's departures and on AVSEC: the placeholder then holds the
+	 * place of their strip (GirasStrip), with its button and blocks when the day has flights.
 	 */
 	giras?: GirasForDay
 }>(), {

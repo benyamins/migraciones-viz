@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { useDark, useMediaQuery } from '@vueuse/core'
+import { useDark } from '@vueuse/core'
 import type { LineSeriesOption, YAXisComponentOption } from 'echarts'
-import { computed, ref, shallowRef } from 'vue'
+import { computed, ref } from 'vue'
+import { GUTTER, useGirasStrip } from '../composables/useGirasStrip'
 import { formatLongDate, formatTime, wallClockToMs } from '../data/days'
 import type { GirasForDay } from '../data/giras'
 import type { PaxRow } from '../data/types'
 import { CHART_THEME, type ColorMode } from '../lib/chartTheme'
-import { dayAxis, FONT, HOUR, tooltipStyle } from '../lib/dayChart'
-import type { EChartsOption, EChartsType, TooltipComponentFormatterCallbackParams } from '../lib/echarts'
+import { dayAxis, FONT, tooltipStyle } from '../lib/dayChart'
+import type { EChartsOption, TooltipComponentFormatterCallbackParams } from '../lib/echarts'
 import EChart from './EChart.vue'
 import GirasStrip from './GirasStrip.vue'
 
@@ -54,44 +55,9 @@ const mode = computed<ColorMode>(() => isDark.value ? 'dark' : 'light')
 /** Passengers on a second y axis. On by default: the booths follow the passengers. */
 const showPax = ref(true)
 
-/**
- * Where the x axis runs, from 00:00 to 24:00, in px from the chart's left and right edges. The
- * y axes' labels set it (see `grid` below), so it changes with the day, the passengers switch and
- * the width: the strip of student groups reads it after every draw to line its hours up with the
- * chart's. Undefined until the chart first draws.
- */
-const axis = shallowRef<{ left: number; right: number; width: number }>()
-
-/**
- * How far in, in px, the x axis starts: room for the y axis' labels and, above them, the legend
- * the strip of student groups puts left of its blocks ("Vuelos", 34px, and 8px before the blocks;
- * see GirasStrip). The same on both processes and every day, with or without the strip, so the
- * plot keeps its size and place when the process or the day changes.
- */
-const GUTTER = 44
-
-function onDrawn(chart: EChartsType) {
-	const start = wallClockToMs(`${props.day}T00:00:00`)
-	const left = chart.convertToPixel({ xAxisIndex: 0 }, start) as number
-	const right = chart.convertToPixel({ xAxisIndex: 0 }, start + 24 * HOUR) as number
-	if (!Number.isFinite(left) || !Number.isFinite(right)) return
-	const next = { left, right: chart.getWidth() - right, width: right - left }
-	const now = axis.value
-	if (!now || now.left !== next.left || now.right !== next.right || now.width !== next.width) axis.value = next
-}
-
-// A block of the strip must be wide enough to tap: 40px with a finger, 28px with a mouse, where
-// its button (4px less) has WCAG's 24px minimum, so a 1280px laptop keeps blocks of one hour
-// (29px). WCAG's best is 44px; at 44, a 360px phone's blocks of four hours (40px) would take six,
-// off its axis' labels. Where an hour is narrower, as on phones (10px), a block takes 2, 3, 4 or 6
-// hours, from 00:00, so it still starts on the chart's hour lines.
-const coarsePointer = useMediaQuery('(pointer: coarse)')
-const hoursPerBlock = computed(() => {
-	if (!axis.value) return 1
-	const hour = axis.value.width / 24
-	const narrowest = coarsePointer.value ? 40 : 28
-	return [1, 2, 3, 4].find(hours => hours * hour >= narrowest) ?? 6
-})
+// Where the x axis runs, after every draw, for the strip of student groups (on both processes:
+// the axis starts GUTTER px in, with or without the strip; see useGirasStrip)
+const { axis, hoursPerBlock, onDrawn } = useGirasStrip(() => props.day)
 
 const integer = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 })
 

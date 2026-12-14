@@ -2,13 +2,16 @@
 import { useDark } from '@vueuse/core'
 import type { LineSeriesOption, YAXisComponentOption } from 'echarts'
 import { computed, ref } from 'vue'
+import { GUTTER, useGirasStrip } from '../composables/useGirasStrip'
 import { flattenedMachines, hourOf, machinesFor } from '../data/avsec'
 import { formatLongDate, formatTime, wallClockToMs } from '../data/days'
+import type { GirasForDay } from '../data/giras'
 import type { AvsecRule, PaxRow } from '../data/types'
 import { CHART_THEME, type ColorMode } from '../lib/chartTheme'
 import { dayAxis, FONT, tooltipStyle } from '../lib/dayChart'
 import type { EChartsOption, TooltipComponentFormatterCallbackParams } from '../lib/echarts'
 import EChart from './EChart.vue'
+import GirasStrip from './GirasStrip.vue'
 
 const props = defineProps<{
 	/** Departure rows of a single day, in time order. */
@@ -17,6 +20,8 @@ const props = defineProps<{
 	day: string
 	/** The avsec rules from the data file: the machines, and the top of the left axis. */
 	rules: AvsecRule[]
+	/** The day's student groups, shown above the chart as on PDI's Emigración (see AvsecDailyView). */
+	giras?: GirasForDay
 }>()
 
 // Drawn like PDI's chart, in its colors and widths: the passengers as a teal area on the right
@@ -39,6 +44,9 @@ const mode = computed<ColorMode>(() => isDark.value ? 'dark' : 'light')
 
 /** Passengers on a second y axis, on by default as on the other pages. */
 const showPax = ref(true)
+
+// Where the x axis runs, after every draw, for the strip of student groups (see useGirasStrip)
+const { axis, hoursPerBlock, onDrawn } = useGirasStrip(() => props.day)
 
 const integer = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 })
 
@@ -138,7 +146,16 @@ const option = computed<EChartsOption>(() => {
 		},
 		textStyle: { fontFamily: FONT },
 		animationDurationUpdate: 300,
-		grid: { left: 0, right: 8, top: 32, bottom: 0, containLabel: true },
+		// As on PDI: the axis starts GUTTER px in, with or without the strip of student groups, or
+		// further when the y axis' labels need more room: they stay inside the chart (outerBounds)
+		grid: {
+			left: GUTTER,
+			right: 8,
+			top: 32,
+			bottom: 0,
+			outerBounds: { left: 0, right: 8, top: 32, bottom: 0 },
+			outerBoundsContain: 'axisLabel',
+		},
 		tooltip: { ...tooltipStyle(theme), trigger: 'axis', formatter: tooltip },
 		// the same hourly x axis as the other pages' charts
 		...dayAxis(props.day, theme),
@@ -166,6 +183,14 @@ const option = computed<EChartsOption>(() => {
 			</ul>
 			<USwitch v-model="showPax" label="Mostrar pasajeros" size="lg" />
 		</div>
-		<EChart :option="option" class="mt-3 h-80 sm:h-96" />
+		<GirasStrip
+			v-if="giras"
+			class="mt-5"
+			:day="day"
+			:giras="giras"
+			:hours-per-block="hoursPerBlock"
+			:axis="axis"
+		/>
+		<EChart :option="option" class="mt-3 h-80 sm:h-96" @drawn="onDrawn" />
 	</figure>
 </template>

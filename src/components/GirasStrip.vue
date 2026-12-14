@@ -7,7 +7,7 @@ const props = defineProps<{
 	/** 'YYYY-MM-DD' */
 	day: string
 	giras: GirasForDay
-	/** Hours in a block: 1 where an hour is wide enough to tap, else 2, 3, 4 or 6 (see CapacityChart). */
+	/** Hours in a block: 1 where an hour is wide enough to tap, else 2, 3, 4 or 6 (see useGirasStrip). */
 	hoursPerBlock: number
 	/** Where the chart's x axis runs, in px from the chart's edges. Undefined until the chart draws. */
 	axis?: { left: number; right: number }
@@ -15,7 +15,7 @@ const props = defineProps<{
 	summaryOnly?: boolean
 }>()
 
-// Unique, as PDI has two strips: over the chart, and over the table on phones (see DailyView)
+// Unique: PDI and AVSEC have two strips, over the chart and over the table on phones (see DailyView)
 const titleId = useId()
 
 const integer = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 })
@@ -48,10 +48,10 @@ function blockName(block: GiraBlock) {
 
 <template>
 	<!--
-		The day's student groups (giras de estudio) above PDI's departures chart: one block per hour
-		of the x axis, under which it sits, with the number of flights whose groups present at the
-		airport then. A block opens the list of its flights; "Ver lista" opens the day's (see
-		GirasPopover).
+		The day's student groups (giras de estudio) above a departures chart (PDI's Emigración,
+		AVSEC): one block per hour of the x axis, under which it sits, with the number of flights
+		whose groups present at the airport then. A block opens the list of its flights; "Ver lista"
+		opens the day's (see GirasPopover).
 	-->
 	<section :aria-labelledby="titleId">
 		<!-- The list's button stays at the right of the text on phones too: one row less above the chart -->
@@ -93,7 +93,7 @@ function blockName(block: GiraBlock) {
 		</div>
 
 		<!--
-			The x axis' length, from 00:00 to 24:00 (see CapacityChart). Hidden until the chart has
+			The x axis' length, from 00:00 to 24:00 (see useGirasStrip). Hidden until the chart has
 			drawn and said where its axis runs.
 		-->
 		<div
@@ -107,8 +107,8 @@ function blockName(block: GiraBlock) {
 			<!--
 				What a block's two lines are, left of the blocks, in the column of the y axis' labels:
 				right-aligned like them, each line level with the blocks' own. The chart leaves room
-				for it on both processes (CapacityChart's GUTTER). Screen readers have it in each
-				block's name.
+				for it, with or without the strip (useGirasStrip's GUTTER). Screen readers have it in
+				each block's name.
 			-->
 			<div
 				aria-hidden="true"

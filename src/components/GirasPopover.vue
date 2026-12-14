@@ -24,7 +24,7 @@ const content = { side: 'bottom' as const, sideOffset: 6, collisionPadding: 8 }
 <template>
 	<!--
 		A list of student groups' flights, opened by the button in its slot: the strip's blocks and
-		"Ver lista" (GirasStrip), and the hours of PDI's table (HourlyTable). Not a tooltip: the
+		"Ver lista" (GirasStrip), and the hours of the tables (GirasHourCell). Not a tooltip: the
 		details are long and needed on phones, so a button opens them, by click, tap or keyboard
 		(USWDS: tooltips only for short, non-essential text). Escape closes it.
 	-->
