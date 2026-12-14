@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { readQuery } from '../composables/urlQuery'
 import { todayInChile } from '../data/days'
-import { girasOfDay } from '../data/giras'
+import { girasOfDay, type GirasForDay } from '../data/giras'
 import type { GirasData } from '../data/load'
 import ChartSkeleton from './ChartSkeleton.vue'
 
@@ -13,10 +13,14 @@ const props = defineProps<{
 
 // The day and process DailyView will most likely show (see usePageDay). On Emigración (from a
 // link with ?proceso=salida), the placeholder holds the place of the day's student groups' strip:
-// until the groups load, that of a day without them.
+// until the groups load, that of a day without them. With the presentation rule, which the
+// strip's text gives, as DailyView does.
 const departures = readQuery('proceso') === 'salida'
 const day = readQuery('fecha') ?? todayInChile()
-const dayGiras = computed(() => girasOfDay(props.giras?.rows ?? [], day))
+const dayGiras = computed<GirasForDay>(() => ({
+	...girasOfDay(props.giras?.rows ?? [], day),
+	horasAntes: props.giras?.presentacionHorasAntes,
+}))
 const giras = computed(() => departures ? dayGiras.value : undefined)
 // The process tabs are wider with the plane Emigración shows on a day with groups (see DailyView)
 const plane = computed(() => dayGiras.value.timed.length + dayGiras.value.pending.length > 0)
@@ -53,7 +57,7 @@ const plane = computed(() => dayGiras.value.timed.length + dayGiras.value.pendin
 			</div>
 
 			<div class="grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:gap-0">
-				<ChartSkeleton class="lg:pr-6" :giras="giras" />
+				<ChartSkeleton class="lg:pr-6" :day="day" :giras="giras" />
 				<div class="hidden overflow-hidden lg:block lg:border-l lg:border-default lg:pl-6 lg:contain-size">
 					<USkeleton class="h-5 w-36" />
 					<USkeleton class="h-4 w-72" />

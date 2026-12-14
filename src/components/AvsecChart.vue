@@ -8,7 +8,7 @@ import { formatLongDate, formatTime, wallClockToMs } from '../data/days'
 import type { GirasForDay } from '../data/giras'
 import type { AvsecRule, PaxRow } from '../data/types'
 import { CHART_THEME, type ColorMode } from '../lib/chartTheme'
-import { dayAxis, FONT, tooltipStyle } from '../lib/dayChart'
+import { dayAxis, FONT, seriesDot, tooltipLine, tooltipStyle } from '../lib/dayChart'
 import type { EChartsOption, TooltipComponentFormatterCallbackParams } from '../lib/echarts'
 import EChart from './EChart.vue'
 import GirasStrip from './GirasStrip.vue'
@@ -45,8 +45,9 @@ const mode = computed<ColorMode>(() => isDark.value ? 'dark' : 'light')
 /** Passengers on a second y axis, on by default as on the other pages. */
 const showPax = ref(true)
 
-// Where the x axis runs, after every draw, for the strip of student groups (see useGirasStrip)
-const { axis, hoursPerBlock, onDrawn } = useGirasStrip(() => props.day)
+// Where the x axis runs, after every draw, for the strip of student groups (see useGirasStrip),
+// and the groups' part of the tooltip
+const { axis, hoursPerBlock, onDrawn, tooltip: girasTooltip } = useGirasStrip(() => props.day, () => props.giras)
 
 const integer = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 })
 
@@ -56,20 +57,17 @@ function count(value: unknown, one: string, many: string): string {
 }
 
 // ECharts inserts this HTML as-is. It's safe because series names are our own constants;
-// escape with echarts.format.encodeHTML if they ever come from the data.
+// escape with echarts.format.encodeHTML if they ever come from the data. As on PDI, the student
+// groups of the strip's block under the pointer close it, after a line.
 function tooltip(params: TooltipComponentFormatterCallbackParams): string {
 	const items = Array.isArray(params) ? params : [params]
 	const [time] = items[0].value as [number, number]
 	const lines = items.map(item => {
 		const [, value] = item.value as [number, number]
 		const text = item.seriesId === 'pax' ? count(value, 'pasajero', 'pasajeros') : count(value, 'máquina', 'máquinas')
-		return `<div class="flex items-center gap-2 leading-6">
-			<span class="size-2.5 shrink-0 rounded-full" style="background:${item.color}"></span>
-			<span class="flex-1 pr-6">${item.seriesName}</span>
-			<b class="text-highlighted tabular-nums">${text}</b>
-		</div>`
+		return tooltipLine(seriesDot(item.color), item.seriesName, text)
 	})
-	return `<div class="mb-1 font-semibold text-highlighted">${formatTime(time)}</div>${lines.join('')}`
+	return `<div class="mb-1 font-semibold text-highlighted">${formatTime(time)}</div>${lines.join('')}${girasTooltip(time)}`
 }
 
 // computed: re-runs when the rows, day, color mode or the passengers switch change,

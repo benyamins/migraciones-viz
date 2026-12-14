@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import type { GirasForDay } from '../data/giras'
+import GirasStrip from './GirasStrip.vue'
 
-// The async chart's props (rows, day...) also reach this placeholder: only its class and the
-// student groups are used
+// The async chart's props (rows, day...) also reach this placeholder: only its class, the day
+// and the student groups are used
 defineOptions({ inheritAttrs: false })
 
 withDefaults(defineProps<{
 	/** Width of each legend item, in the chart's legend order. Default: CapacityChart's three. */
 	legend?: string[]
+	/** 'YYYY-MM-DD', the chart's day */
+	day?: string
 	/**
 	 * The chart's student groups, on PDI's departures and on AVSEC: the placeholder then holds the
 	 * place of their strip (GirasStrip), with its button and blocks when the day has flights.
@@ -15,6 +18,7 @@ withDefaults(defineProps<{
 	giras?: GirasForDay
 }>(), {
 	legend: () => ['w-48', 'w-22', 'w-36'],
+	day: '',
 })
 </script>
 
@@ -34,16 +38,23 @@ withDefaults(defineProps<{
 				</div>
 				<USkeleton class="h-5 w-40" />
 			</div>
-			<div v-if="giras" class="mt-5">
-				<div class="flex items-start justify-between gap-4">
-					<div>
-						<USkeleton class="h-5 w-36" />
-						<!-- on phones the text under the title takes 3 lines with blocks -->
-						<USkeleton :class="['mt-0.5 h-5 w-48 sm:w-80', { 'max-sm:h-15': giras.timed.length }]" />
+			<!--
+				The strip itself, invisible, holds its place: its text takes as many lines as it will
+				take at this width (four on a 360px phone, one beside the table at 1440px), so the
+				chart doesn't move when it arrives. Gray blocks over it, in its layout.
+			-->
+			<div v-if="giras" class="relative mt-5">
+				<GirasStrip class="invisible" :day="day" :giras="giras" :hours-per-block="1" />
+				<div class="absolute inset-0 flex flex-col">
+					<div class="flex min-h-0 flex-1 justify-between gap-4">
+						<div class="flex flex-col">
+							<USkeleton class="h-5 w-36" />
+							<USkeleton class="mt-0.5 w-48 flex-1 sm:w-80" />
+						</div>
+						<USkeleton v-if="giras.timed.length || giras.pending.length" class="h-10 w-28 self-start max-sm:h-11" />
 					</div>
-					<USkeleton v-if="giras.timed.length || giras.pending.length" class="h-10 w-28 max-sm:h-11" />
+					<USkeleton v-if="giras.timed.length" class="mt-2 h-10 shrink-0 max-sm:h-11" />
 				</div>
-				<USkeleton v-if="giras.timed.length" class="mt-2 h-10 max-sm:h-11" />
 			</div>
 			<USkeleton class="mt-3 h-80 sm:h-96" />
 		</div>

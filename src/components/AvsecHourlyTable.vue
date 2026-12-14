@@ -53,18 +53,23 @@ const integer = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 })
 					Resumen por hora: pasajeros totales y máximo de máquinas de cada hora, por intervalo y del modelo aplanado<template v-if="girasByHour">, y vuelos de giras de estudio por hora de presentación</template>
 				</caption>
 				<thead class="sticky top-0 z-10 bg-default">
-					<!-- Bottom-aligned: with the Giras column, "Por intervalo" takes two lines -->
+					<!--
+						6px either side of a cell, as on PDI: with the Giras column, the headers take 314px
+						on one line, and the table has 325 beside the chart and 328 on a 360px phone (at
+						8px, "Por intervalo" took two lines in both). Bottom-aligned, should one still
+						wrap on a narrower phone.
+					-->
 					<tr class="border-b border-accented text-xs text-muted *:align-bottom">
-						<th scope="col" class="py-2 pr-2 text-left font-medium">Hora</th>
-						<th v-if="girasByHour" scope="col" class="px-2 py-2 text-left font-medium">Giras</th>
-						<th scope="col" class="px-2 py-2 text-right font-medium">Pasajeros</th>
-						<th scope="col" class="px-2 py-2 text-right font-medium">Por intervalo</th>
-						<th scope="col" class="py-2 pl-2 text-right font-medium">Aplanado</th>
+						<th scope="col" class="py-2 pr-1.5 text-left font-medium">Hora</th>
+						<th v-if="girasByHour" scope="col" class="px-1.5 py-2 text-left font-medium">Giras</th>
+						<th scope="col" class="px-1.5 py-2 text-right font-medium">Pasajeros</th>
+						<th scope="col" class="px-1.5 py-2 text-right font-medium">Por intervalo</th>
+						<th scope="col" class="py-2 pl-1.5 text-right font-medium">Aplanado</th>
 					</tr>
 				</thead>
 				<tbody>
 					<tr v-for="row in hours" :key="row.hour" class="border-b border-default last:border-0 even:bg-muted/60">
-						<th scope="row" class="py-1.5 pr-2 text-left font-normal text-muted">{{ row.hour }}</th>
+						<th scope="row" class="py-1.5 pr-1.5 text-left font-normal text-muted">{{ row.hour }}</th>
 						<!-- The hour's student groups: a button that opens their list, as on PDI -->
 						<GirasHourCell
 							v-if="girasByHour"
@@ -73,10 +78,10 @@ const integer = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 0 })
 							:flights="flightsAt(row.hour)"
 							:giras="giras"
 						/>
-						<td class="px-2 py-1.5 text-right">{{ integer.format(row.pax) }}</td>
-						<td class="px-2 py-1.5 text-right">{{ row.maquinas ?? '–' }}</td>
+						<td class="px-1.5 py-1.5 text-right">{{ integer.format(row.pax) }}</td>
+						<td class="px-1.5 py-1.5 text-right">{{ row.maquinas ?? '–' }}</td>
 						<!-- the proposal in bold, as the Aplanado column on PDI -->
-						<td class="py-1.5 pl-2 text-right font-semibold text-highlighted">{{ row.aplanado ?? '–' }}</td>
+						<td class="py-1.5 pl-1.5 text-right font-semibold text-highlighted">{{ row.aplanado ?? '–' }}</td>
 					</tr>
 				</tbody>
 			</table>

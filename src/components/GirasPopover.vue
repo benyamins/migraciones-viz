@@ -5,7 +5,7 @@ import GirasDetail from './GirasDetail.vue'
 // GirasDetail's props: the popover passes them on
 const props = defineProps<{
 	title: string
-	kicker?: string
+	range?: string
 	day: string
 	timed: GiraRow[]
 	pending?: GiraRow[]

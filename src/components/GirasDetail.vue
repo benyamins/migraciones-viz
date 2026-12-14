@@ -5,10 +5,10 @@ import { bothCodes, flightCodes, studentsOf } from '../data/giras'
 import type { GiraRow } from '../data/types'
 
 const props = defineProps<{
-	/** What the list covers, such as the block's hours ('12:00–12:59') or the whole day. */
+	/** What the list covers: 'Giras del día', or 'Bloque horario de presentación' with its `range`. */
 	title: string
-	/** Said before the date, such as 'Presentación'. */
-	kicker?: string
+	/** The block's hours ('12:00–12:59'), after the title, never split across two lines. */
+	range?: string
 	/** 'YYYY-MM-DD', the day on screen */
 	day: string
 	/** Flights with a presentation time, in time order. */
@@ -61,11 +61,15 @@ const sections = computed(() => [
 	<div ref="root" tabindex="-1" class="flex min-h-0 flex-col outline-none">
 		<div class="flex items-start gap-3 border-b border-default py-3 ps-4 pe-2">
 			<div class="min-w-0 flex-1">
-				<p class="text-xs text-muted">
-					{{ formatShortDate(day) }}<template v-if="kicker"> · {{ kicker }}</template>
-				</p>
-				<!-- the popover's own outline: it sits at the end of the page, outside the card's -->
-				<h2 class="text-lg/7 font-semibold text-highlighted">{{ title }}</h2>
+				<p class="text-xs text-muted">{{ formatShortDate(day) }}</p>
+				<!--
+					the popover's own outline: it sits at the end of the page, outside the card's. A
+					block's title says what its hours are (on phones a block takes up to six): the
+					hours go on the next line when both don't fit, as they don't in 23rem.
+				-->
+				<h2 class="text-lg/7 font-semibold text-highlighted">
+					{{ title }} <span v-if="range" class="whitespace-nowrap">{{ range }}</span>
+				</h2>
 				<!-- as in the strip: the flights without a time stand out a little -->
 				<p class="text-sm text-toned">
 					{{ summary }}<template v-if="pending?.length"> · <span class="font-semibold text-highlighted">{{ integer.format(pending.length) }}&nbsp;sin hora</span></template>

@@ -100,5 +100,6 @@ the airlines and destinations as ICAO codes. `prepare-giras.sql`:
 - keeps jac-etl's `actualizado` ("Giras actualizadas").
 
 The site places each flight at its presentation hour. PDI shows the groups on Emigración, and
-AVSEC on its departures, above the chart and in the hourly table; Pasajeros, in a card and on the
-heatmap. A plane on the Emigración tab marks a day (on Pasajeros, a month) with groups.
+AVSEC on its departures, above the chart (by blocks of presentation hours, also in its tooltip)
+and in the hourly table; Pasajeros, in a card and on the heatmap. A plane on the Emigración tab
+marks a day (on Pasajeros, a month) with groups.

@@ -129,8 +129,8 @@ function blockName(block: GiraBlock) {
 				<template v-for="block in blocks" :key="block.start">
 					<GirasPopover
 						v-if="block.flights.length"
-						kicker="Presentación"
-						:title="hourRange(block.start, block.end)"
+						title="Bloque horario de presentación"
+						:range="hourRange(block.start, block.end)"
 						:day="day"
 						:timed="block.flights"
 						:horas-antes="giras.horasAntes"

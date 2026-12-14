@@ -7,7 +7,7 @@ import type { SagHour } from '../data/sag'
 import { windowLabel } from '../data/segments'
 import type { PaxRow } from '../data/types'
 import { CHART_THEME, type ColorMode } from '../lib/chartTheme'
-import { dayAxis, FONT, HOUR, tooltipStyle } from '../lib/dayChart'
+import { dayAxis, FONT, HOUR, seriesDot, tooltipFooter, tooltipLine, tooltipStyle } from '../lib/dayChart'
 import type { EChartsOption, TooltipComponentFormatterCallbackParams } from '../lib/echarts'
 import EChart from './EChart.vue'
 
@@ -78,18 +78,14 @@ function tooltip(params: TooltipComponentFormatterCallbackParams): string {
 	const lines = items.map(item => {
 		const [, value] = item.value as [number, number]
 		const [one, many] = UNITS[item.seriesId as string] ?? ['canal', 'canales']
-		return `<div class="flex items-center gap-2 leading-6">
-			<span class="size-2.5 shrink-0 rounded-full" style="background:${item.color}"></span>
-			<span class="flex-1 pr-6">${item.seriesName}</span>
-			<b class="text-highlighted tabular-nums">${count(value, one, many)}</b>
-		</div>`
+		return tooltipLine(seriesDot(item.color), item.seriesName, count(value, one, many))
 	})
 	// The 60 minutes that set this hour's channels and pórticos (scripts/prepare.sql, step 4).
 	// The point at 24:00 only closes the last step, so it belongs to 23:00.
 	const start = wallClockToMs(`${props.day}T00:00:00`)
 	const hour = props.hours[Math.min(Math.floor((time - start) / HOUR), 23)]
 	const peak = hour
-		? `<div class="mt-1 border-t border-default pt-1 text-xs">Máx. 60 min: <b class="text-highlighted tabular-nums">${windowLabel(hour.peak.start)} (${integer.format(hour.peak.pax)})</b></div>`
+		? tooltipFooter(`<div class="text-xs">Máx. 60 min: <b class="text-highlighted tabular-nums">${windowLabel(hour.peak.start)} (${integer.format(hour.peak.pax)})</b></div>`)
 		: ''
 	const label = time >= start + 24 * HOUR ? '24:00' : formatTime(time)
 	return `<div class="mb-1 font-semibold text-highlighted">${label}</div>${lines.join('')}${peak}`

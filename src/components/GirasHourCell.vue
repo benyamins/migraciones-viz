@@ -33,11 +33,12 @@ const name = computed(() => {
 		hour's student groups, on a button like the strip's blocks that opens the same list. 24px
 		tall, so the row keeps its 32px; the whole cell takes the tap (after:).
 	-->
-	<td class="relative px-2 py-1">
+	<td class="relative px-1.5 py-1">
+		<!-- The same card as the strip's blocks: an hour is a block of one -->
 		<GirasPopover
 			v-if="flights.length"
-			kicker="Presentación"
-			:title="hourRange(start, start + 1)"
+			title="Bloque horario de presentación"
+			:range="hourRange(start, start + 1)"
 			:day="day"
 			:timed="flights"
 			:horas-antes="giras?.horasAntes"
